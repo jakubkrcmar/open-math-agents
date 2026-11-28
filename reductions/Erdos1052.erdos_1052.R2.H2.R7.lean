@@ -1357,7 +1357,7 @@ open Core19181Capacity Core19181Reflection Core19181MersenneTail
 
 set_option maxRecDepth 40000 in
 set_option maxHeartbeats 8000000 in
-theorem fixedCoreChunk :
+theorem checkedRowCatalog :
   let Hit := ℕ × ℕ × ℕ
   let St := ℕ × List ℕ × ℕ
   let Step := Sum Bool (Sum St (Hit × St × St))
@@ -1391,993 +1391,833 @@ theorem fixedCoreChunk :
   let screen (q : ℕ) : Bool :=
     decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
       !(small.any (proper q)) && !(proper q (hint q))
-  let subProducts (L : List ℕ) : List ℕ :=
-    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
-  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
-  let row (N t : ℕ) : List Hit :=
-    if 64*N+1 < 2*t then [] else
-      (List.range 7).filterMap fun j =>
-        let b := start N t+j
-        let q := 2^b*t-1
-        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
-  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
-  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
-  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
-    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
-  let firstHit (v : List Hit) : Option Hit :=
-    v.foldl (fun (x : Option Hit) h => match x with
-      | none => some h
-      | some prev => if h.1 < prev.1 then some h else x) none
-  let debit (L : List ℕ) : ℕ → List ℕ :=
-    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
-  let den (s : St) : ℕ := 5*s.2.1.prod
-  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
-  let scale : ℕ := 2^96
-  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
-  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
-  let mersenneCost (N : ℕ) : ℕ :=
-    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
-  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
-    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
-  let below (s : St) (m : ℕ) : Bool :=
-    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
-  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
-  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
-  let step (s : St) : Step :=
-    if 2*den s ≤ 2^s.2.2 then .inl true else
-      let N := cutoff s
-      let v := hits N s.2.1
-      if below s (totalCost N s.2.1 v) then .inl false else
-        match firstHit v with
-        | none => .inr (.inl (skip s (64*N)))
-        | some h => .inr (.inr (h,skip s h.1,take s h))
-  let accepted (k : ℕ) : St → Bool :=
-    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
-      match step s with
-      | .inl _ => true
-      | .inr (.inl v) => recurse v
-      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
-  accepted 41 (6,[19,19,181],19) = true := by
-  let Hit := ℕ × ℕ × ℕ
-  let St := ℕ × List ℕ × ℕ
-  let Step := Sum Bool (Sum St (Hit × St × St))
-  let buckets : Array ℕ := #[
-    491363, 37261057798822863275694019, 1363265304310482825456210144265991, 62930973971, 20621265648227, 224928265821771583, 28926832215763, 16657602944537892293054412841,
-    9635935302027976004461, 12615534671928861381833599, 125785846364016312113, 36726526382879941813, 46697412258487897, 70717034942662206847259533409, 2314562150594069, 172961575311379291193,
-    131213437927414100171, 1595054599072508771, 1712050664174016541249659401, 117638682820516427, 1215699069012717539493432002238449, 136439129281183672892477, 1440113831164199773, 15094948554162608847304164217070969,
-    518210882724948265111219, 6453797729543641181, 63351411159597587149644919326842869, 177975991553251482551, 331046122511413, 1663749706984431525882373, 9770366022251, 449826465501924566937941,
-    2581246162049, 2826465623296721392201, 2415867418880135852772263, 5553467872286511365692151, 21237042575294773860251106662663, 2172284284324635521, 23817962188633812542076203399, 53647348764073,
-    1545380138393045179493189321155956829, 14217342613349, 981454135867808917427, 512992641279570859983553768711, 4975177438499, 17559187496052103335419023959171338699, 112189391792216103082557369239, 19447807088164283776499,
-    2173308089764169741, 261519063118712976731837793687312585503, 15299171216185184976551205928455017, 7679527647721911167, 250239238694629838748751497171090208319669633, 250380302274122823136729, 247126861193906383903364376594709, 493666360752450549724453,
-    5613661899545998693, 378969765264347, 1031022430786653160355099202321715922579, 6994854831967010320361081, 59688211919251562850186777775195289, 348197589837285041406788099601863564022386111099, 34147541157351551071314082692329, 799583220722519,
-    12869820444571594554316554460436347, 111557118733, 1592424922495664470077712494607, 6003897083461, 20166858589, 25582665376631628352386059, 5219014069449542671073, 17587685103977293807,
-    17969106098545843, 2866549723, 17416303088118309960831341, 32221163415911, 690709694239770142397, 49621570524201369085147783211, 456921139698232383977729639, 436565462937211,
-    222700672185451255680907866447161, 29569022670877339968344005452577289, 14887442587619567894244313, 240253534583960281, 9030999478860880892263577830388179691, 72278607210615202236214339493293, 29319193055033908781356813025178229, 199883,
-    392500625729556397, 101170362870629787409, 1184138634185129865413529320320333, 69476774456900811474950133677923, 9099461711856997625894011848737, 153091449569197, 82775816179530986639524646269810644723248723507607342116202001283590181, 326900174205855388830487,
-    95021316149, 60179708779, 1227182691493841, 25685594217361291, 51891231470535282082484470540885702654038721, 2486384990945813, 5183414060378311496481481, 980813481367367707,
-    75107440841596864821431, 16963064848334897508151686229, 15103688151956969113437628391, 59102305179494168725909265407033, 80798724734385424151392209884923, 133031557860050676388043171290949, 119414700771089, 125849880278918910019255793,
-    142236744255832712882434747, 4964443740016981400632497165540061661, 6954260662694677425406554471709, 17987608496098667749249, 5695157932094809001, 4615658131290867991153, 17585144338327347092889811056496470855125993, 141926084333506901,
-    9846290313026711408824405937244553197116765793843542333577401, 432047848432229420830761204159046774526839, 8725121213337351813587674988334161635461583, 25863543954004870200706857955303012151441, 19590446912215723698658149801383958239579183619723414594113, 35066923747641305011382975011, 7577710380271477893564095464635318661563410686816771974135562675209115855907091489482857028595316262483913989384685507955506439855905111032029060746398517104895350965931208328667681533348025441318974360471334602960754934727848237424523628159937461357505753678924924821021548851577606684826950022122748559388091195573060917980511655134279174601413946040010949766177887722762737672560752300572246716022579633
-  ]
-  let hint (q : ℕ) : ℕ :=
-    if q = 9271 then 73 else
-    if q = 13207 then 47 else
-    if q = 13393 then 59 else
-    if q = 495553 then 277 else
-    if q = 2885960191 then 89 else
-    q.gcd (buckets[q % 127]?.getD 1)
-  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
-  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
-  let screen (q : ℕ) : Bool :=
-    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
-      !(small.any (proper q)) && !(proper q (hint q))
-  let subProducts (L : List ℕ) : List ℕ :=
-    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
-  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
-  let row (N t : ℕ) : List Hit :=
-    if 64*N+1 < 2*t then [] else
-      (List.range 7).filterMap fun j =>
-        let b := start N t+j
-        let q := 2^b*t-1
-        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
-  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
-  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
-  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
-    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
-  let firstHit (v : List Hit) : Option Hit :=
-    v.foldl (fun (x : Option Hit) h => match x with
-      | none => some h
-      | some prev => if h.1 < prev.1 then some h else x) none
-  let debit (L : List ℕ) : ℕ → List ℕ :=
-    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
-  let den (s : St) : ℕ := 5*s.2.1.prod
-  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
-  let scale : ℕ := 2^96
-  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
-  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
-  let mersenneCost (N : ℕ) : ℕ :=
-    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
-  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
-    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
-  let below (s : St) (m : ℕ) : Bool :=
-    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
-  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
-  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
-  let step (s : St) : Step :=
-    if 2*den s ≤ 2^s.2.2 then .inl true else
-      let N := cutoff s
-      let v := hits N s.2.1
-      if below s (totalCost N s.2.1 v) then .inl false else
-        match firstHit v with
-        | none => .inr (.inl (skip s (64*N)))
-        | some h => .inr (.inr (h,skip s h.1,take s h))
-  let accepted (k : ℕ) : St → Bool :=
-    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
-      match step s with
-      | .inl _ => true
-      | .inr (.inl v) => recurse v
-      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
-  change accepted 41 (6,[19,19,181],19) = true
-  have joined {s v w : St} {k : ℕ} (h : Hit)
-      (hl : accepted k v = true) (hr : accepted k w = true)
-      (he : step s = .inr (.inr (h,v,w))) : accepted (k+1) s = true := by
-    change (match step s with
-      | .inl _ => true
-      | .inr (.inl v') => accepted k v'
-      | .inr (.inr (_,v',w')) => accepted k v' && accepted k w') = true
-    simp [he,hl,hr]
-  have c0 : accepted 40 (8,[19,19,181],19) = true := by decide +kernel
-
-  have c1 : accepted 38 (32,[19,19,181,7],22) = true := by decide +kernel
-
-  have c2 : accepted 37 (38,[19,19,181,7,31],27) = true := by decide +kernel
-
-  have c3 : accepted 35 (74,[19,181,7,31,37],28) = true := by decide +kernel
-
-  have c4 : accepted 34 (128,[19,181,7,31,73],29) = true := by decide +kernel
-
-  have c5 : accepted 32 (224,[19,181,7,31,73,127],36) = true := by decide +kernel
-
-  have c6 : accepted 30 (992,[19,181,31,73,127,223],41) = true := by decide +kernel
-
-  have c7 : accepted 29 (1448,[19,181,73,127,223,991],46) = true := by decide +kernel
-
-  have c8 : accepted 28 (1784,[19,73,127,223,991,1447],49) = true := by decide +kernel
-
-  have c9 : accepted 27 (37658,[19,73,127,991,1447,1783],52) = true := by decide +kernel
-
-  have c10 : accepted 27 (37658,[73,127,1447,1783,37657],53) = true := by decide +kernel
-
-  have c11 : accepted 28 (1784,[19,73,127,991,1447,1783],52) = true :=
-    joined (37657,18829,1) c9 c10 (by decide +kernel)
-
-  have c12 : accepted 29 (1448,[19,73,127,223,991,1447],49) = true :=
-    joined (1783,223,3) c8 c11 (by decide +kernel)
-
-  have c13 : accepted 30 (992,[19,181,73,127,223,991],46) = true :=
-    joined (1447,181,3) c7 c12 (by decide +kernel)
-
-  have c14 : accepted 31 (608,[19,181,31,73,127,223],41) = true :=
-    joined (991,31,5) c6 c13 (by decide +kernel)
-
-  have c15 : accepted 29 (3968,[181,31,73,127,223,607],46) = true := by decide +kernel
-
-  have c16 : accepted 28 (5792,[181,73,127,223,607,3967],53) = true := by decide +kernel
-
-  have c17 : accepted 27 (7934,[73,127,223,607,3967,5791],58) = true := by decide +kernel
-
-  have c18 : accepted 25 (19424,[73,127,223,607,5791,7933],59) = true := by decide +kernel
-
-  have c19 : accepted 24 (46328,[73,127,223,5791,7933,19423],64) = true := by decide +kernel
-
-  have c20 : accepted 24 (46328,[73,127,223,7933,19423,46327],67) = true := by decide +kernel
-
-  have c21 : accepted 25 (19424,[73,127,223,5791,7933,19423],64) = true :=
-    joined (46327,5791,3) c19 c20 (by decide +kernel)
-
-  have c22 : accepted 26 (18542,[73,127,223,607,5791,7933],59) = true :=
-    joined (19423,607,5) c18 c21 (by decide +kernel)
-
-  have c23 : accepted 26 (18542,[223,607,5791,7933,18541],60) = true := by decide +kernel
-
-  have c24 : accepted 27 (7934,[73,127,223,607,5791,7933],59) = true :=
-    joined (18541,9271,1) c22 c23 (by decide +kernel)
-
-  have c25 : accepted 28 (5792,[73,127,223,607,3967,5791],58) = true :=
-    joined (7933,3967,1) c17 c24 (by decide +kernel)
-
-  have c26 : accepted 29 (3968,[181,73,127,223,607,3967],53) = true :=
-    joined (5791,181,5) c16 c25 (by decide +kernel)
-
-  have c27 : accepted 30 (1784,[181,31,73,127,223,607],46) = true :=
-    joined (3967,31,7) c15 c26 (by decide +kernel)
-
-  have c28 : accepted 27 (23168,[181,31,73,127,607,1783],49) = true := by decide +kernel
-
-  have c29 : accepted 26 (37634,[31,73,127,607,1783,23167],56) = true := by decide +kernel
-
-  have c30 : accepted 24 (131072,[73,127,1783,23167,37633],57) = true := by decide +kernel
-
-  have c31 : accepted 22 (228224,[73,127,1783,23167,37633,131071],74) = true := by decide +kernel
-
-  have c32 : accepted 22 (228224,[73,127,23167,37633,131071,228223],81) = true := by decide +kernel
-
-  have c33 : accepted 23 (149504,[73,127,1783,23167,37633,131071],74) = true :=
-    joined (228223,1783,7) c31 c32 (by decide +kernel)
-
-  have c34 : accepted 23 (149504,[127,1783,23167,37633,131071,149503],85) = true := by decide +kernel
-
-  have c35 : accepted 24 (131072,[73,127,1783,23167,37633,131071],74) = true :=
-    joined (149503,73,11) c33 c34 (by decide +kernel)
-
-  have c36 : accepted 25 (74168,[73,127,1783,23167,37633],57) = true :=
-    joined (131071,1,17) c30 c35 (by decide +kernel)
-
-  have c37 : accepted 25 (74168,[1783,23167,37633,74167],60) = true := by decide +kernel
-
-  have c38 : accepted 26 (37634,[73,127,1783,23167,37633],57) = true :=
-    joined (74167,9271,3) c36 c37 (by decide +kernel)
-
-  have c39 : accepted 27 (23168,[31,73,127,607,1783,23167],56) = true :=
-    joined (37633,18817,1) c29 c38 (by decide +kernel)
-
-  have c40 : accepted 28 (19424,[181,31,73,127,607,1783],49) = true :=
-    joined (23167,181,7) c28 c39 (by decide +kernel)
-
-  have c41 : accepted 23 (131072,[181,31,73,127,1783,19423],54) = true := by decide +kernel
-
-  have c42 : accepted 22 (149504,[181,31,73,127,1783,19423,131071],71) = true := by decide +kernel
-
-  have c43 : accepted 21 (155384,[181,31,127,1783,19423,131071,149503],82) = true := by decide +kernel
-
-  have c44 : accepted 20 (228224,[181,31,127,1783,131071,149503,155383],85) = true := by decide +kernel
-
-  have c45 : accepted 19 (253952,[181,31,127,131071,149503,155383,228223],92) = true := by decide +kernel
-
-  have c46 : accepted 18 (370688,[181,127,131071,149503,155383,228223,253951],105) = true := by decide +kernel
-
-  have c47 : accepted 16 (524288,[127,131071,149503,155383,228223,253951,370687],116) = true := by decide +kernel
-
-  have c48 : accepted 14 (8126432,[127,131071,149503,155383,228223,253951,370687,524287],135) = true := by decide +kernel
-
-  have c49 : accepted 13 (16252862,[127,131071,149503,155383,228223,370687,524287,8126431],140) = true := by decide +kernel
-
-  have c50 : accepted 13 (16252862,[127,131071,149503,155383,228223,370687,524287,16252861],141) = true := by decide +kernel
-
-  have c51 : accepted 14 (8126432,[127,131071,149503,155383,228223,370687,524287,8126431],140) = true :=
-    joined (16252861,8126431,1) c49 c50 (by decide +kernel)
-
-  have c52 : accepted 15 (4194272,[127,131071,149503,155383,228223,253951,370687,524287],135) = true :=
-    joined (8126431,253951,5) c48 c51 (by decide +kernel)
-
-  have c53 : accepted 15 (4194272,[127,149503,155383,228223,253951,370687,524287,4194271],140) = true := by decide +kernel
-
-  have c54 : accepted 16 (524288,[127,131071,149503,155383,228223,253951,370687,524287],135) = true :=
-    joined (4194271,131071,5) c52 c53 (by decide +kernel)
-
-  have c55 : accepted 17 (507902,[127,131071,149503,155383,228223,253951,370687],116) = true :=
-    joined (524287,1,19) c47 c54 (by decide +kernel)
-
-  have c56 : accepted 17 (507902,[127,131071,149503,155383,228223,370687,507901],117) = true := by decide +kernel
-
-  have c57 : accepted 18 (370688,[127,131071,149503,155383,228223,253951,370687],116) = true :=
-    joined (507901,253951,1) c55 c56 (by decide +kernel)
-
-  have c58 : accepted 19 (253952,[181,127,131071,149503,155383,228223,253951],105) = true :=
-    joined (370687,181,11) c46 c57 (by decide +kernel)
-
-  have c59 : accepted 20 (228224,[181,31,127,131071,149503,155383,228223],92) = true :=
-    joined (253951,31,13) c45 c58 (by decide +kernel)
-
-  have c60 : accepted 21 (155384,[181,31,127,1783,131071,149503,155383],85) = true :=
-    joined (228223,1783,7) c44 c59 (by decide +kernel)
-
-  have c61 : accepted 22 (149504,[181,31,127,1783,19423,131071,149503],82) = true :=
-    joined (155383,19423,3) c43 c60 (by decide +kernel)
-
-  have c62 : accepted 23 (131072,[181,31,73,127,1783,19423,131071],71) = true :=
-    joined (149503,73,11) c42 c61 (by decide +kernel)
-
-  have c63 : accepted 24 (92672,[181,31,73,127,1783,19423],54) = true :=
-    joined (131071,1,17) c41 c62 (by decide +kernel)
-
-  have c64 : accepted 23 (131072,[31,73,127,1783,19423,92671],63) = true := by decide +kernel
-
-  have c65 : accepted 21 (155384,[31,73,127,1783,19423,92671,131071],80) = true := by decide +kernel
-
-  have c66 : accepted 19 (253952,[31,73,127,1783,92671,131071,155383],83) = true := by decide +kernel
-
-  have c67 : accepted 19 (253952,[73,127,1783,92671,131071,155383,253951],96) = true := by decide +kernel
-
-  have c68 : accepted 20 (228224,[31,73,127,1783,92671,131071,155383],83) = true :=
-    joined (253951,31,13) c66 c67 (by decide +kernel)
-
-  have c69 : accepted 19 (253952,[31,73,127,92671,131071,155383,228223],90) = true := by decide +kernel
-
-  have c70 : accepted 19 (253952,[73,127,92671,131071,155383,228223,253951],103) = true := by decide +kernel
-
-  have c71 : accepted 20 (228224,[31,73,127,92671,131071,155383,228223],90) = true :=
-    joined (253951,31,13) c69 c70 (by decide +kernel)
-
-  have c72 : accepted 21 (155384,[31,73,127,1783,92671,131071,155383],83) = true :=
-    joined (228223,1783,7) c68 c71 (by decide +kernel)
-
-  have c73 : accepted 22 (149504,[31,73,127,1783,19423,92671,131071],80) = true :=
-    joined (155383,19423,3) c65 c72 (by decide +kernel)
-
-  have c74 : accepted 20 (228224,[31,127,1783,19423,92671,131071,149503],91) = true := by decide +kernel
-
-  have c75 : accepted 19 (253952,[31,127,19423,92671,131071,149503,228223],98) = true := by decide +kernel
-
-  have c76 : accepted 18 (2965472,[127,19423,92671,131071,149503,228223,253951],111) = true := by decide +kernel
-
-  have c77 : accepted 18 (2965472,[127,19423,131071,149503,228223,253951,2965471],116) = true := by decide +kernel
-
-  have c78 : accepted 19 (253952,[127,19423,92671,131071,149503,228223,253951],111) = true :=
-    joined (2965471,92671,5) c76 c77 (by decide +kernel)
-
-  have c79 : accepted 20 (228224,[31,127,19423,92671,131071,149503,228223],98) = true :=
-    joined (253951,31,13) c75 c78 (by decide +kernel)
-
-  have c80 : accepted 21 (155384,[31,127,1783,19423,92671,131071,149503],91) = true :=
-    joined (228223,1783,7) c74 c79 (by decide +kernel)
-
-  have c81 : accepted 20 (524288,[31,127,1783,92671,131071,149503,155383],94) = true := by decide +kernel
-
-  have c82 : accepted 19 (2965472,[31,127,1783,92671,131071,149503,155383,524287],113) = true := by decide +kernel
-
-  have c83 : accepted 19 (2965472,[31,127,1783,131071,149503,155383,524287,2965471],118) = true := by decide +kernel
-
-  have c84 : accepted 20 (524288,[31,127,1783,92671,131071,149503,155383,524287],113) = true :=
-    joined (2965471,92671,5) c82 c83 (by decide +kernel)
-
-  have c85 : accepted 21 (155384,[31,127,1783,92671,131071,149503,155383],94) = true :=
-    joined (524287,1,19) c81 c84 (by decide +kernel)
-
-  have c86 : accepted 22 (149504,[31,127,1783,19423,92671,131071,149503],91) = true :=
-    joined (155383,19423,3) c80 c85 (by decide +kernel)
-
-  have c87 : accepted 23 (131072,[31,73,127,1783,19423,92671,131071],80) = true :=
-    joined (149503,73,11) c73 c86 (by decide +kernel)
-
-  have c88 : accepted 24 (92672,[31,73,127,1783,19423,92671],63) = true :=
-    joined (131071,1,17) c64 c87 (by decide +kernel)
-
-  have c89 : accepted 25 (74168,[181,31,73,127,1783,19423],54) = true :=
-    joined (92671,181,9) c63 c88 (by decide +kernel)
-
-  have c90 : accepted 23 (131072,[181,31,1783,19423,74167],57) = true := by decide +kernel
-
-  have c91 : accepted 22 (155384,[181,31,1783,19423,74167,131071],74) = true := by decide +kernel
-
-  have c92 : accepted 21 (228224,[181,31,1783,74167,131071,155383],77) = true := by decide +kernel
-
-  have c93 : accepted 20 (524288,[181,31,74167,131071,155383,228223],84) = true := by decide +kernel
-
-  have c94 : accepted 19 (16777184,[181,31,74167,131071,155383,228223,524287],103) = true := by decide +kernel
-
-  have c95 : accepted 19 (16777184,[181,31,74167,131071,155383,228223,16777183],108) = true := by decide +kernel
-
-  have c96 : accepted 20 (524288,[181,31,74167,131071,155383,228223,524287],103) = true :=
-    joined (16777183,524287,5) c94 c95 (by decide +kernel)
-
-  have c97 : accepted 21 (228224,[181,31,74167,131071,155383,228223],84) = true :=
-    joined (524287,1,19) c93 c96 (by decide +kernel)
-
-  have c98 : accepted 22 (155384,[181,31,1783,74167,131071,155383],77) = true :=
-    joined (228223,1783,7) c92 c97 (by decide +kernel)
-
-  have c99 : accepted 23 (131072,[181,31,1783,19423,74167,131071],74) = true :=
-    joined (155383,19423,3) c91 c98 (by decide +kernel)
-
-  have c100 : accepted 24 (92672,[181,31,1783,19423,74167],57) = true :=
-    joined (131071,1,17) c90 c99 (by decide +kernel)
-
-  have c101 : accepted 24 (92672,[31,1783,19423,74167,92671],66) = true := by decide +kernel
-
-  have c102 : accepted 25 (74168,[181,31,1783,19423,74167],57) = true :=
-    joined (92671,181,9) c100 c101 (by decide +kernel)
-
-  have c103 : accepted 26 (63488,[181,31,73,127,1783,19423],54) = true :=
-    joined (74167,9271,3) c89 c102 (by decide +kernel)
-
-  have c104 : accepted 23 (131072,[181,73,127,1783,19423,63487],65) = true := by decide +kernel
-
-  have c105 : accepted 21 (155384,[181,73,127,1783,19423,63487,131071],82) = true := by decide +kernel
-
-  have c106 : accepted 21 (155384,[181,73,127,1783,63487,131071,155383],85) = true := by decide +kernel
-
-  have c107 : accepted 22 (149504,[181,73,127,1783,19423,63487,131071],82) = true :=
-    joined (155383,19423,3) c105 c106 (by decide +kernel)
-
-  have c108 : accepted 22 (149504,[181,127,1783,19423,63487,131071,149503],93) = true := by decide +kernel
-
-  have c109 : accepted 23 (131072,[181,73,127,1783,19423,63487,131071],82) = true :=
-    joined (149503,73,11) c107 c108 (by decide +kernel)
-
-  have c110 : accepted 24 (92672,[181,73,127,1783,19423,63487],65) = true :=
-    joined (131071,1,17) c104 c109 (by decide +kernel)
-
-  have c111 : accepted 24 (92672,[73,127,1783,19423,63487,92671],74) = true := by decide +kernel
-
-  have c112 : accepted 25 (74168,[181,73,127,1783,19423,63487],65) = true :=
-    joined (92671,181,9) c110 c111 (by decide +kernel)
-
-  have c113 : accepted 25 (74168,[181,1783,19423,63487,74167],68) = true := by decide +kernel
-
-  have c114 : accepted 26 (63488,[181,73,127,1783,19423,63487],65) = true :=
-    joined (74167,9271,3) c112 c113 (by decide +kernel)
-
-  have c115 : accepted 27 (44888,[181,31,73,127,1783,19423],54) = true :=
-    joined (63487,31,11) c103 c114 (by decide +kernel)
-
-  have c116 : accepted 27 (44888,[73,127,1783,19423,44887],57) = true := by decide +kernel
-
-  have c117 : accepted 28 (19424,[181,31,73,127,1783,19423],54) = true :=
-    joined (44887,5611,3) c115 c116 (by decide +kernel)
-
-  have c118 : accepted 29 (18542,[181,31,73,127,607,1783],49) = true :=
-    joined (19423,607,5) c40 c117 (by decide +kernel)
-
-  have c119 : accepted 25 (92672,[181,31,607,1783,18541],50) = true := by decide +kernel
-
-  have c120 : accepted 24 (131072,[31,607,1783,18541,92671],59) = true := by decide +kernel
-
-  have c121 : accepted 23 (228224,[31,607,1783,18541,92671,131071],76) = true := by decide +kernel
-
-  have c122 : accepted 23 (228224,[31,607,18541,92671,131071,228223],83) = true := by decide +kernel
-
-  have c123 : accepted 24 (131072,[31,607,1783,18541,92671,131071],76) = true :=
-    joined (228223,1783,7) c121 c122 (by decide +kernel)
-
-  have c124 : accepted 25 (92672,[31,607,1783,18541,92671],59) = true :=
-    joined (131071,1,17) c120 c123 (by decide +kernel)
-
-  have c125 : accepted 26 (63488,[181,31,607,1783,18541],50) = true :=
-    joined (92671,181,9) c119 c124 (by decide +kernel)
-
-  have c126 : accepted 26 (63488,[181,607,1783,18541,63487],61) = true := by decide +kernel
-
-  have c127 : accepted 27 (44888,[181,31,607,1783,18541],50) = true :=
-    joined (63487,31,11) c125 c126 (by decide +kernel)
-
-  have c128 : accepted 27 (44888,[607,1783,18541,44887],53) = true := by decide +kernel
-
-  have c129 : accepted 28 (37634,[181,31,607,1783,18541],50) = true :=
-    joined (44887,5611,3) c127 c128 (by decide +kernel)
-
-  have c130 : accepted 28 (37634,[181,1783,18541,37633],51) = true := by decide +kernel
-
-  have c131 : accepted 29 (18542,[181,31,607,1783,18541],50) = true :=
-    joined (37633,18817,1) c129 c130 (by decide +kernel)
-
-  have c132 : accepted 30 (1784,[181,31,73,127,607,1783],49) = true :=
-    joined (18541,9271,1) c118 c131 (by decide +kernel)
-
-  have c133 : accepted 31 (608,[181,31,73,127,223,607],46) = true :=
-    joined (1783,223,3) c27 c132 (by decide +kernel)
-
-  have c134 : accepted 32 (224,[19,181,31,73,127,223],41) = true :=
-    joined (607,19,5) c14 c133 (by decide +kernel)
-
-  have c135 : accepted 33 (152,[19,181,7,31,73,127],36) = true :=
-    joined (223,7,5) c5 c134 (by decide +kernel)
-
-  have c136 : accepted 31 (9344,[181,7,31,73,127,151],39) = true := by decide +kernel
-
-  have c137 : accepted 29 (28448,[181,7,31,127,151,9343],46) = true := by decide +kernel
-
-  have c138 : accepted 26 (63488,[181,31,151,9343,28447],51) = true := by decide +kernel
-
-  have c139 : accepted 26 (63488,[181,151,9343,28447,63487],62) = true := by decide +kernel
-
-  have c140 : accepted 27 (56894,[181,31,151,9343,28447],51) = true :=
-    joined (63487,31,11) c138 c139 (by decide +kernel)
-
-  have c141 : accepted 26 (253952,[181,31,151,9343,56893],52) = true := by decide +kernel
-
-  have c142 : accepted 26 (253952,[181,151,9343,56893,253951],65) = true := by decide +kernel
-
-  have c143 : accepted 27 (56894,[181,31,151,9343,56893],52) = true :=
-    joined (253951,31,13) c141 c142 (by decide +kernel)
-
-  have c144 : accepted 28 (44888,[181,31,151,9343,28447],51) = true :=
-    joined (56893,28447,1) c140 c143 (by decide +kernel)
-
-  have c145 : accepted 28 (44888,[151,9343,28447,44887],54) = true := by decide +kernel
-
-  have c146 : accepted 29 (28448,[181,31,151,9343,28447],51) = true :=
-    joined (44887,5611,3) c144 c145 (by decide +kernel)
-
-  have c147 : accepted 30 (23168,[181,7,31,127,151,9343],46) = true :=
-    joined (28447,889,5) c137 c146 (by decide +kernel)
-
-  have c148 : accepted 28 (131072,[7,31,127,151,9343,23167],53) = true := by decide +kernel
-
-  have c149 : accepted 25 (253952,[7,31,127,151,9343,23167,131071],70) = true := by decide +kernel
-
-  have c150 : accepted 21 (524288,[7,127,151,9343,23167,131071,253951],83) = true := by decide +kernel
-
-  have c151 : accepted 19 (917504,[7,127,151,9343,23167,131071,253951,524287],102) = true := by decide +kernel
-
-  have c152 : accepted 19 (917504,[127,151,9343,23167,131071,253951,524287,917503],119) = true := by decide +kernel
-
-  have c153 : accepted 20 (741344,[7,127,151,9343,23167,131071,253951,524287],102) = true :=
-    joined (917503,7,17) c151 c152 (by decide +kernel)
-
-  have c154 : accepted 19 (1820672,[7,127,151,9343,131071,253951,524287,741343],107) = true := by decide +kernel
-
-  have c155 : accepted 18 (8126432,[151,9343,131071,253951,524287,741343,1820671],118) = true := by decide +kernel
-
-  have c156 : accepted 15 (16252862,[151,9343,131071,524287,741343,1820671,8126431],123) = true := by decide +kernel
-
-  have c157 : accepted 15 (16252862,[151,9343,131071,524287,741343,1820671,16252861],124) = true := by decide +kernel
-
-  have c158 : accepted 16 (14565368,[151,9343,131071,524287,741343,1820671,8126431],123) = true :=
-    joined (16252861,8126431,1) c156 c157 (by decide +kernel)
-
-  have c159 : accepted 16 (14565368,[151,9343,131071,524287,741343,8126431,14565367],126) = true := by decide +kernel
-
-  have c160 : accepted 17 (11286344,[151,9343,131071,524287,741343,1820671,8126431],123) = true :=
-    joined (14565367,1820671,3) c158 c159 (by decide +kernel)
-
-  have c161 : accepted 17 (11286344,[131071,524287,741343,1820671,8126431,11286343],126) = true := by decide +kernel
-
-  have c162 : accepted 18 (8126432,[151,9343,131071,524287,741343,1820671,8126431],123) = true :=
-    joined (11286343,1410793,3) c160 c161 (by decide +kernel)
-
-  have c163 : accepted 19 (1820672,[151,9343,131071,253951,524287,741343,1820671],118) = true :=
-    joined (8126431,253951,5) c155 c162 (by decide +kernel)
-
-  have c164 : accepted 20 (741344,[7,127,151,9343,131071,253951,524287,741343],107) = true :=
-    joined (1820671,889,11) c154 c163 (by decide +kernel)
-
-  have c165 : accepted 21 (524288,[7,127,151,9343,23167,131071,253951,524287],102) = true :=
-    joined (741343,23167,5) c153 c164 (by decide +kernel)
-
-  have c166 : accepted 22 (523208,[7,127,151,9343,23167,131071,253951],83) = true :=
-    joined (524287,1,19) c150 c165 (by decide +kernel)
-
-  have c167 : accepted 22 (523208,[127,151,23167,131071,253951,523207],86) = true := by decide +kernel
-
-  have c168 : accepted 23 (507902,[7,127,151,9343,23167,131071,253951],83) = true :=
-    joined (523207,65401,3) c166 c167 (by decide +kernel)
-
-  have c169 : accepted 21 (524288,[7,127,151,9343,23167,131071,507901],84) = true := by decide +kernel
-
-  have c170 : accepted 18 (11286344,[7,127,151,9343,23167,131071,507901,524287],103) = true := by decide +kernel
-
-  have c171 : accepted 18 (11286344,[7,127,23167,131071,507901,524287,11286343],106) = true := by decide +kernel
-
-  have c172 : accepted 19 (8658944,[7,127,151,9343,23167,131071,507901,524287],103) = true :=
-    joined (11286343,1410793,3) c170 c171 (by decide +kernel)
-
-  have c173 : accepted 19 (8658944,[127,9343,23167,131071,507901,524287,8658943],116) = true := by decide +kernel
-
-  have c174 : accepted 20 (6996434,[7,127,151,9343,23167,131071,507901,524287],103) = true :=
-    joined (8658943,1057,13) c172 c173 (by decide +kernel)
-
-  have c175 : accepted 20 (6996434,[7,127,9343,131071,507901,524287,6996433],104) = true := by decide +kernel
-
-  have c176 : accepted 21 (524288,[7,127,151,9343,23167,131071,507901,524287],103) = true :=
-    joined (6996433,3498217,1) c174 c175 (by decide +kernel)
-
-  have c177 : accepted 22 (523208,[7,127,151,9343,23167,131071,507901],84) = true :=
-    joined (524287,1,19) c169 c176 (by decide +kernel)
-
-  have c178 : accepted 22 (523208,[127,151,23167,131071,507901,523207],87) = true := by decide +kernel
-
-  have c179 : accepted 23 (507902,[7,127,151,9343,23167,131071,507901],84) = true :=
-    joined (523207,65401,3) c177 c178 (by decide +kernel)
-
-  have c180 : accepted 24 (455168,[7,127,151,9343,23167,131071,253951],83) = true :=
-    joined (507901,253951,1) c168 c179 (by decide +kernel)
-
-  have c181 : accepted 23 (741344,[151,9343,23167,131071,253951,455167],92) = true := by decide +kernel
-
-  have c182 : accepted 23 (741344,[151,9343,131071,253951,455167,741343],97) = true := by decide +kernel
-
-  have c183 : accepted 24 (455168,[151,9343,23167,131071,253951,455167],92) = true :=
-    joined (741343,23167,5) c181 c182 (by decide +kernel)
-
-  have c184 : accepted 25 (253952,[7,127,151,9343,23167,131071,253951],83) = true :=
-    joined (455167,889,9) c180 c183 (by decide +kernel)
-
-  have c185 : accepted 26 (220472,[7,31,127,151,9343,23167,131071],70) = true :=
-    joined (253951,31,13) c149 c184 (by decide +kernel)
-
-  have c186 : accepted 26 (220472,[151,9343,23167,131071,220471],73) = true := by decide +kernel
-
-  have c187 : accepted 27 (149792,[7,31,127,151,9343,23167,131071],70) = true :=
-    joined (220471,27559,3) c185 c186 (by decide +kernel)
-
-  have c188 : accepted 27 (149792,[7,127,9343,23167,131071,149791],75) = true := by decide +kernel
-
-  have c189 : accepted 28 (131072,[7,31,127,151,9343,23167,131071],70) = true :=
-    joined (149791,4681,5) c187 c188 (by decide +kernel)
-
-  have c190 : accepted 29 (111104,[7,31,127,151,9343,23167],53) = true :=
-    joined (131071,1,17) c148 c189 (by decide +kernel)
-
-  have c191 : accepted 29 (111104,[127,151,9343,23167,111103],62) = true := by decide +kernel
-
-  have c192 : accepted 30 (23168,[7,31,127,151,9343,23167],53) = true :=
-    joined (111103,217,9) c190 c191 (by decide +kernel)
-
-  have c193 : accepted 31 (9344,[181,7,31,127,151,9343],46) = true :=
-    joined (23167,181,7) c147 c192 (by decide +kernel)
-
-  have c194 : accepted 32 (7874,[181,7,31,73,127,151],39) = true :=
-    joined (9343,73,7) c136 c193 (by decide +kernel)
-
-  have c195 : accepted 30 (62984,[181,7,73,151,7873],40) = true := by decide +kernel
-
-  have c196 : accepted 28 (92672,[181,7,73,151,62983],43) = true := by decide +kernel
-
-  have c197 : accepted 27 (131072,[7,73,151,62983,92671],52) = true := by decide +kernel
-
-  have c198 : accepted 27 (131072,[7,73,151,62983,92671,131071],69) = true := by decide +kernel
-
-  have c199 : accepted 28 (92672,[7,73,151,62983,92671],52) = true :=
-    joined (131071,1,17) c197 c198 (by decide +kernel)
-
-  have c200 : accepted 29 (65408,[181,7,73,151,62983],43) = true :=
-    joined (92671,181,9) c196 c199 (by decide +kernel)
-
-  have c201 : accepted 29 (65408,[181,151,62983,65407],50) = true := by decide +kernel
-
-  have c202 : accepted 30 (62984,[181,7,73,151,62983],43) = true :=
-    joined (65407,511,7) c200 c201 (by decide +kernel)
-
-  have c203 : accepted 31 (40544,[181,7,73,151,7873],40) = true :=
-    joined (62983,7873,3) c195 c202 (by decide +kernel)
-
-  have c204 : accepted 31 (40544,[73,151,7873,40543],45) = true := by decide +kernel
-
-  have c205 : accepted 32 (7874,[181,7,73,151,7873],40) = true :=
-    joined (40543,1267,5) c203 c204 (by decide +kernel)
-
-  have c206 : accepted 33 (152,[181,7,31,73,127,151],39) = true :=
-    joined (7873,3937,1) c194 c205 (by decide +kernel)
-
-  have c207 : accepted 34 (128,[19,181,7,31,73,127],36) = true :=
-    joined (151,19,3) c135 c206 (by decide +kernel)
-
-  have c208 : accepted 35 (74,[19,181,7,31,73],29) = true :=
-    joined (127,1,7) c4 c207 (by decide +kernel)
-
-  have c209 : accepted 36 (62,[19,181,7,31,37],28) = true :=
-    joined (73,37,1) c3 c208 (by decide +kernel)
-
-  have c210 : accepted 34 (152,[19,181,7,37,61],29) = true := by decide +kernel
-
-  have c211 : accepted 33 (224,[181,7,37,61,151],32) = true := by decide +kernel
-
-  have c212 : accepted 31 (1784,[181,37,61,151,223],37) = true := by decide +kernel
-
-  have c213 : accepted 29 (4832,[181,37,61,151,1783],40) = true := by decide +kernel
-
-  have c214 : accepted 28 (9662,[181,37,61,1783,4831],45) = true := by decide +kernel
-
-  have c215 : accepted 27 (131072,[181,37,61,1783,9661],46) = true := by decide +kernel
-
-  have c216 : accepted 27 (131072,[181,37,61,1783,9661,131071],63) = true := by decide +kernel
-
-  have c217 : accepted 28 (9662,[181,37,61,1783,9661],46) = true :=
-    joined (131071,1,17) c215 c216 (by decide +kernel)
-
-  have c218 : accepted 29 (4832,[181,37,61,1783,4831],45) = true :=
-    joined (9661,4831,1) c214 c217 (by decide +kernel)
-
-  have c219 : accepted 30 (4514,[181,37,61,151,1783],40) = true :=
-    joined (4831,151,5) c213 c218 (by decide +kernel)
-
-  have c220 : accepted 30 (4514,[181,151,1783,4513],41) = true := by decide +kernel
-
-  have c221 : accepted 31 (1784,[181,37,61,151,1783],40) = true :=
-    joined (4513,2257,1) c219 c220 (by decide +kernel)
-
-  have c222 : accepted 32 (1448,[181,37,61,151,223],37) = true :=
-    joined (1783,223,3) c212 c221 (by decide +kernel)
-
-  have c223 : accepted 32 (1448,[37,61,151,223,1447],40) = true := by decide +kernel
-
-  have c224 : accepted 33 (224,[181,37,61,151,223],37) = true :=
-    joined (1447,181,3) c222 c223 (by decide +kernel)
-
-  have c225 : accepted 34 (152,[181,7,37,61,151],32) = true :=
-    joined (223,7,5) c211 c224 (by decide +kernel)
-
-  have c226 : accepted 35 (128,[19,181,7,37,61],29) = true :=
-    joined (151,19,3) c210 c225 (by decide +kernel)
-
-  have c227 : accepted 33 (608,[19,181,7,37,61,127],36) = true := by decide +kernel
-
-  have c228 : accepted 32 (854,[181,7,37,61,127,607],41) = true := by decide +kernel
-
-  have c229 : accepted 32 (854,[181,37,127,607,853],42) = true := by decide +kernel
-
-  have c230 : accepted 33 (608,[181,7,37,61,127,607],41) = true :=
-    joined (853,427,1) c228 c229 (by decide +kernel)
-
-  have c231 : accepted 34 (488,[19,181,7,37,61,127],36) = true :=
-    joined (607,19,5) c227 c230 (by decide +kernel)
-
-  have c232 : accepted 33 (608,[19,181,7,37,127,487],39) = true := by decide +kernel
-
-  have c233 : accepted 31 (5792,[181,7,37,127,487,607],44) = true := by decide +kernel
-
-  have c234 : accepted 29 (9398,[7,37,127,487,607,5791],49) = true := by decide +kernel
-
-  have c235 : accepted 27 (18794,[7,487,607,5791,9397],50) = true := by decide +kernel
-
-  have c236 : accepted 27 (18794,[7,487,607,5791,18793],51) = true := by decide +kernel
-
-  have c237 : accepted 28 (15584,[7,487,607,5791,9397],50) = true :=
-    joined (18793,9397,1) c235 c236 (by decide +kernel)
-
-  have c238 : accepted 27 (18794,[7,607,5791,9397,15583],55) = true := by decide +kernel
-
-  have c239 : accepted 26 (131072,[7,607,5791,15583,18793],56) = true := by decide +kernel
-
-  have c240 : accepted 25 (150344,[7,607,5791,15583,18793,131071],73) = true := by decide +kernel
-
-  have c241 : accepted 24 (524288,[7,607,5791,15583,131071,150343],76) = true := by decide +kernel
-
-  have c242 : accepted 20 (1202744,[7,607,5791,15583,131071,150343,524287],95) = true := by decide +kernel
-
-  have c243 : accepted 18 (1994624,[7,607,5791,15583,131071,524287,1202743],98) = true := by decide +kernel
-
-  have c244 : accepted 17 (4194272,[7,607,5791,131071,524287,1202743,1994623],105) = true := by decide +kernel
-
-  have c245 : accepted 17 (4194272,[7,607,5791,524287,1202743,1994623,4194271],110) = true := by decide +kernel
-
-  have c246 : accepted 18 (1994624,[7,607,5791,131071,524287,1202743,1994623],105) = true :=
-    joined (4194271,131071,5) c244 c245 (by decide +kernel)
-
-  have c247 : accepted 19 (1834994,[7,607,5791,15583,131071,524287,1202743],98) = true :=
-    joined (1994623,15583,7) c243 c246 (by decide +kernel)
-
-  have c248 : accepted 19 (1834994,[607,5791,15583,524287,1202743,1834993],99) = true := by decide +kernel
-
-  have c249 : accepted 20 (1202744,[7,607,5791,15583,131071,524287,1202743],98) = true :=
-    joined (1834993,917497,1) c247 c248 (by decide +kernel)
-
-  have c250 : accepted 21 (1048574,[7,607,5791,15583,131071,150343,524287],95) = true :=
-    joined (1202743,150343,3) c242 c249 (by decide +kernel)
-
-  have c251 : accepted 19 (1994624,[7,607,5791,15583,131071,150343,1048573],96) = true := by decide +kernel
-
-  have c252 : accepted 18 (8419208,[7,607,5791,131071,150343,1048573,1994623],103) = true := by decide +kernel
-
-  have c253 : accepted 18 (8419208,[607,5791,131071,1048573,1994623,8419207],106) = true := by decide +kernel
-
-  have c254 : accepted 19 (1994624,[7,607,5791,131071,150343,1048573,1994623],103) = true :=
-    joined (8419207,1052401,3) c252 c253 (by decide +kernel)
-
-  have c255 : accepted 20 (1834994,[7,607,5791,15583,131071,150343,1048573],96) = true :=
-    joined (1994623,15583,7) c251 c254 (by decide +kernel)
-
-  have c256 : accepted 20 (1834994,[607,5791,15583,150343,1048573,1834993],97) = true := by decide +kernel
-
-  have c257 : accepted 21 (1048574,[7,607,5791,15583,131071,150343,1048573],96) = true :=
-    joined (1834993,917497,1) c255 c256 (by decide +kernel)
-
-  have c258 : accepted 22 (917504,[7,607,5791,15583,131071,150343,524287],95) = true :=
-    joined (1048573,524287,1) c250 c257 (by decide +kernel)
-
-  have c259 : accepted 22 (917504,[607,5791,15583,131071,150343,524287,917503],112) = true := by decide +kernel
-
-  have c260 : accepted 23 (872648,[7,607,5791,15583,131071,150343,524287],95) = true :=
-    joined (917503,7,17) c258 c259 (by decide +kernel)
-
-  have c261 : accepted 23 (872648,[607,5791,131071,150343,524287,872647],98) = true := by decide +kernel
-
-  have c262 : accepted 24 (524288,[7,607,5791,15583,131071,150343,524287],95) = true :=
-    joined (872647,109081,3) c260 c261 (by decide +kernel)
-
-  have c263 : accepted 25 (150344,[7,607,5791,15583,131071,150343],76) = true :=
-    joined (524287,1,19) c241 c262 (by decide +kernel)
-
-  have c264 : accepted 26 (131072,[7,607,5791,15583,18793,131071],73) = true :=
-    joined (150343,18793,3) c240 c263 (by decide +kernel)
-
-  have c265 : accepted 27 (18794,[7,607,5791,15583,18793],56) = true :=
-    joined (131071,1,17) c239 c264 (by decide +kernel)
-
-  have c266 : accepted 28 (15584,[7,607,5791,9397,15583],55) = true :=
-    joined (18793,9397,1) c238 c265 (by decide +kernel)
-
-  have c267 : accepted 29 (9398,[7,487,607,5791,9397],50) = true :=
-    joined (15583,487,5) c237 c266 (by decide +kernel)
-
-  have c268 : accepted 30 (8288,[7,37,127,487,607,5791],49) = true :=
-    joined (9397,4699,1) c234 c267 (by decide +kernel)
-
-  have c269 : accepted 30 (8288,[127,487,607,5791,8287],54) = true := by decide +kernel
-
-  have c270 : accepted 31 (5792,[7,37,127,487,607,5791],49) = true :=
-    joined (8287,259,5) c268 c269 (by decide +kernel)
-
-  have c271 : accepted 32 (3584,[181,7,37,127,487,607],44) = true :=
-    joined (5791,181,5) c233 c270 (by decide +kernel)
-
-  have c272 : accepted 29 (19424,[181,37,127,487,607,3583],53) = true := by decide +kernel
-
-  have c273 : accepted 27 (28664,[181,37,127,487,3583,19423],58) = true := by decide +kernel
-
-  have c274 : accepted 25 (37592,[181,37,127,487,19423,28663],61) = true := by decide +kernel
-
-  have c275 : accepted 24 (75182,[181,487,19423,28663,37591],64) = true := by decide +kernel
-
-  have c276 : accepted 24 (75182,[181,487,19423,28663,75181],65) = true := by decide +kernel
-
-  have c277 : accepted 25 (37592,[181,487,19423,28663,37591],64) = true :=
-    joined (75181,37591,1) c275 c276 (by decide +kernel)
-
-  have c278 : accepted 26 (36038,[181,37,127,487,19423,28663],61) = true :=
-    joined (37591,4699,3) c274 c277 (by decide +kernel)
-
-  have c279 : accepted 26 (36038,[181,127,19423,28663,36037],62) = true := by decide +kernel
-
-  have c280 : accepted 27 (28664,[181,37,127,487,19423,28663],61) = true :=
-    joined (36037,18019,1) c278 c279 (by decide +kernel)
-
-  have c281 : accepted 28 (23168,[181,37,127,487,3583,19423],58) = true :=
-    joined (28663,3583,3) c273 c280 (by decide +kernel)
-
-  have c282 : accepted 28 (23168,[37,127,487,3583,19423,23167],65) = true := by decide +kernel
-
-  have c283 : accepted 29 (19424,[181,37,127,487,3583,19423],58) = true :=
-    joined (23167,181,7) c281 c282 (by decide +kernel)
-
-  have c284 : accepted 30 (15584,[181,37,127,487,607,3583],53) = true :=
-    joined (19423,607,5) c272 c283 (by decide +kernel)
-
-  have c285 : accepted 28 (23168,[181,37,127,607,3583,15583],58) = true := by decide +kernel
-
-  have c286 : accepted 28 (23168,[37,127,607,3583,15583,23167],65) = true := by decide +kernel
-
-  have c287 : accepted 29 (19424,[181,37,127,607,3583,15583],58) = true :=
-    joined (23167,181,7) c285 c286 (by decide +kernel)
-
-  have c288 : accepted 27 (131072,[181,37,127,3583,15583,19423],63) = true := by decide +kernel
-
-  have c289 : accepted 26 (155384,[181,37,127,3583,15583,19423,131071],80) = true := by decide +kernel
-
-  have c290 : accepted 24 (370688,[181,37,127,3583,15583,131071,155383],83) = true := by decide +kernel
-
-  have c291 : accepted 23 (524288,[37,127,3583,15583,131071,155383,370687],94) = true := by decide +kernel
-
-  have c292 : accepted 22 (1994624,[37,127,3583,15583,131071,155383,370687,524287],113) = true := by decide +kernel
-
-  have c293 : accepted 21 (3640328,[37,127,3583,131071,155383,370687,524287,1994623],120) = true := by decide +kernel
-
-  have c294 : accepted 21 (3640328,[37,131071,155383,370687,524287,1994623,3640327],123) = true := by decide +kernel
-
-  have c295 : accepted 22 (1994624,[37,127,3583,131071,155383,370687,524287,1994623],120) = true :=
-    joined (3640327,455041,3) c293 c294 (by decide +kernel)
-
-  have c296 : accepted 23 (524288,[37,127,3583,15583,131071,155383,370687,524287],113) = true :=
-    joined (1994623,15583,7) c292 c295 (by decide +kernel)
-
-  have c297 : accepted 24 (370688,[37,127,3583,15583,131071,155383,370687],94) = true :=
-    joined (524287,1,19) c291 c296 (by decide +kernel)
-
-  have c298 : accepted 25 (265142,[181,37,127,3583,15583,131071,155383],83) = true :=
-    joined (370687,181,11) c290 c297 (by decide +kernel)
-
-  have c299 : accepted 25 (265142,[181,127,15583,131071,155383,265141],84) = true := by decide +kernel
-
-  have c300 : accepted 26 (155384,[181,37,127,3583,15583,131071,155383],83) = true :=
-    joined (265141,132571,1) c298 c299 (by decide +kernel)
-
-  have c301 : accepted 27 (131072,[181,37,127,3583,15583,19423,131071],80) = true :=
-    joined (155383,19423,3) c289 c300 (by decide +kernel)
-
-  have c302 : accepted 28 (92672,[181,37,127,3583,15583,19423],63) = true :=
-    joined (131071,1,17) c288 c301 (by decide +kernel)
-
-  have c303 : accepted 27 (131072,[37,127,3583,15583,19423,92671],72) = true := by decide +kernel
-
-  have c304 : accepted 24 (1994624,[37,127,3583,15583,19423,92671,131071],89) = true := by decide +kernel
-
-  have c305 : accepted 23 (2965472,[37,127,3583,19423,92671,131071,1994623],96) = true := by decide +kernel
-
-  have c306 : accepted 22 (4194272,[37,127,3583,19423,131071,1994623,2965471],101) = true := by decide +kernel
-
-  have c307 : accepted 21 (33554168,[37,127,3583,19423,1994623,2965471,4194271],106) = true := by decide +kernel
-
-  have c308 : accepted 19 (636452864,[37,127,3583,19423,1994623,2965471,33554167],109) = true := by decide +kernel
-
-  have c309 : accepted 19 (636452864,[37,127,3583,1994623,2965471,33554167,636452863],124) = true := by decide +kernel
-
-  have c310 : accepted 20 (315740288,[37,127,3583,19423,1994623,2965471,33554167],109) = true :=
-    joined (636452863,19423,15) c308 c309 (by decide +kernel)
-
-  have c311 : accepted 20 (315740288,[37,3583,1994623,2965471,33554167,315740287],116) = true := by decide +kernel
-
-  have c312 : accepted 21 (33554168,[37,127,3583,19423,1994623,2965471,33554167],109) = true :=
-    joined (315740287,2466721,7) c310 c311 (by decide +kernel)
-
-  have c313 : accepted 22 (4194272,[37,127,3583,19423,1994623,2965471,4194271],106) = true :=
-    joined (33554167,4194271,3) c307 c312 (by decide +kernel)
-
-  have c314 : accepted 23 (2965472,[37,127,3583,19423,131071,1994623,2965471],101) = true :=
-    joined (4194271,131071,5) c306 c313 (by decide +kernel)
-
-  have c315 : accepted 24 (1994624,[37,127,3583,19423,92671,131071,1994623],96) = true :=
-    joined (2965471,92671,5) c305 c314 (by decide +kernel)
-
-  have c316 : accepted 25 (1437302,[37,127,3583,15583,19423,92671,131071],89) = true :=
-    joined (1994623,15583,7) c304 c315 (by decide +kernel)
-
-  have c317 : accepted 25 (1437302,[127,3583,15583,92671,131071,1437301],90) = true := by decide +kernel
-
-  have c318 : accepted 26 (1060568,[37,127,3583,15583,19423,92671,131071],89) = true :=
-    joined (1437301,718651,1) c316 c317 (by decide +kernel)
-
-  have c319 : accepted 26 (1060568,[127,15583,19423,92671,131071,1060567],92) = true := by decide +kernel
-
-  have c320 : accepted 27 (131072,[37,127,3583,15583,19423,92671,131071],89) = true :=
-    joined (1060567,132571,3) c318 c319 (by decide +kernel)
-
-  have c321 : accepted 28 (92672,[37,127,3583,15583,19423,92671],72) = true :=
-    joined (131071,1,17) c303 c320 (by decide +kernel)
-
-  have c322 : accepted 29 (19424,[181,37,127,3583,15583,19423],63) = true :=
-    joined (92671,181,9) c302 c321 (by decide +kernel)
-
-  have c323 : accepted 30 (15584,[181,37,127,607,3583,15583],58) = true :=
-    joined (19423,607,5) c287 c322 (by decide +kernel)
-
-  have c324 : accepted 31 (9398,[181,37,127,487,607,3583],53) = true :=
-    joined (15583,487,5) c284 c323 (by decide +kernel)
-
-  have c325 : accepted 31 (9398,[181,487,607,3583,9397],54) = true := by decide +kernel
-
-  have c326 : accepted 32 (3584,[181,37,127,487,607,3583],53) = true :=
-    joined (9397,4699,1) c324 c325 (by decide +kernel)
-
-  have c327 : accepted 33 (608,[181,7,37,127,487,607],44) = true :=
-    joined (3583,7,9) c271 c326 (by decide +kernel)
-
-  have c328 : accepted 34 (488,[19,181,7,37,127,487],39) = true :=
-    joined (607,19,5) c232 c327 (by decide +kernel)
-
-  have c329 : accepted 35 (128,[19,181,7,37,61,127],36) = true :=
-    joined (487,61,3) c231 c328 (by decide +kernel)
-
-  have c330 : accepted 36 (62,[19,181,7,37,61],29) = true :=
-    joined (127,1,7) c226 c329 (by decide +kernel)
-
-  have c331 : accepted 37 (38,[19,181,7,31,37],28) = true :=
-    joined (61,31,1) c209 c330 (by decide +kernel)
-
-  have c332 : accepted 38 (32,[19,19,181,7,31],27) = true :=
-    joined (37,19,1) c2 c331 (by decide +kernel)
-
-  have c333 : accepted 39 (14,[19,19,181,7],22) = true :=
-    joined (31,1,5) c1 c332 (by decide +kernel)
-
-  have c334 : accepted 39 (14,[19,19,181,13],23) = true := by decide +kernel
-
-  have c335 : accepted 40 (8,[19,19,181,7],22) = true :=
-    joined (13,7,1) c333 c334 (by decide +kernel)
-
-  have c336 : accepted 41 (6,[19,19,181],19) = true :=
-    joined (7,1,3) c0 c335 (by decide +kernel)
-  exact c336
+  let rowsAt (i : ℕ) : List (ℕ × ℕ × List ℕ) :=
+    if i < 125 then
+      if i < 62 then
+        if i < 31 then
+          if i < 15 then
+            if i < 7 then
+              if i < 3 then
+                if i < 1 then
+                  []
+                else
+                  if i < 2 then
+                    [(1,57,[3,5,7,17,19,31]),(76693051,7,[]),(1328171521,3,[3]),(11838667,1,[])]
+                  else
+                    [(260045791,11,[5,9,11]),(33672907,2,[]),(27487845079,7,[1]),(9876601,4,[]),(55689121,4,[]),(337434869281,1,[]),(23995351,1,[]),(17048999874541,1,[1]),(11377845125011,1,[1])]
+              else
+                if i < 5 then
+                  if i < 4 then
+                    [(45965131,5,[]),(1709804579941,4,[]),(54975690157,9,[1])]
+                  else
+                    [(2263,14,[]),(94154371,8,[1,3,7]),(18829,9,[1,9]),(8287,13,[1]),(438889819,5,[3]),(252259,3,[])]
+                else
+                  if i < 6 then
+                    [(588587977,4,[]),(21804877,4,[]),(14399687779,7,[1]),(11399923,1,[]),(554171359,1,[1]),(74803,1,[]),(1108813087,6,[])]
+                  else
+                    [(287401,7,[1]),(5110458649,7,[1]),(7074943,13,[]),(1052449,6,[3]),(2391283,2,[]),(47068201471,7,[]),(10220910013,9,[3]),(188276863,9,[7])]
+            else
+              if i < 11 then
+                if i < 9 then
+                  if i < 8 then
+                    [(7,38,[1,5,9,17,21,29]),(16573,22,[]),(5313259873,13,[]),(188308741,13,[3,7]),(536851357,3,[]),(37657,11,[]),(1009027,1,[])]
+                  else
+                    [(259,13,[5,7,9]),(712597,5,[]),(32505763,8,[]),(146454241,5,[]),(16642871017,3,[]),(7457468287,7,[]),(5091844993,8,[3]),(302668609,1,[]),(1032053023,1,[])]
+                else
+                  if i < 10 then
+                    [(511,18,[1,7,9,11,15]),(2748961,5,[]),(898517761,6,[]),(28799375557,8,[])]
+                  else
+                    [(67353601,5,[]),(113770027,3,[]),(68718952447,6,[]),(7164657211,1,[]),(180524983,6,[]),(646631948161,2,[])]
+              else
+                if i < 13 then
+                  if i < 12 then
+                    [(1210736161,10,[]),(1769059,6,[]),(574801,13,[1]),(10220917297,7,[5]),(142572781561,4,[1])]
+                  else
+                    [(1267,14,[5]),(32893,6,[]),(10330921,8,[5]),(57598343233,1,[]),(962064285703,6,[])]
+                else
+                  if i < 14 then
+                    [(4063201,17,[1]),(23724031,12,[1,9]),(22574953,3,[]),(13,13,[3,7]),(54229,2,[1]),(150613,1,[])]
+                  else
+                    [(155383,39,[15,35]),(1433977,15,[5,9]),(857179,10,[]),(2747209,9,[3]),(8701933,6,[])]
+          else
+            if i < 23 then
+              if i < 19 then
+                if i < 17 then
+                  if i < 16 then
+                    [(11491297,4,[1]),(27430801,8,[5])]
+                  else
+                    [(5749171,22,[]),(9961453,9,[7])]
+                else
+                  if i < 18 then
+                    [(2299177,15,[5,13]),(65779,10,[3]),(274921321,6,[1]),(18848611,5,[]),(2527,1,[]),(1021,6,[3]),(294691,3,[3]),(4252410391,6,[])]
+                  else
+                    [(5791,33,[3,13,15,21]),(11342959,14,[7]),(13958881,9,[3]),(7340011,8,[]),(160909,7,[1]),(3758067649,6,[]),(63831577,4,[]),(233044231,3,[3]),(373793591263,7,[7])]
+              else
+                if i < 21 then
+                  if i < 20 then
+                    [(19,28,[1,3,5,21]),(233699593,14,[7]),(90290743,13,[]),(636483811,10,[]),(8123383,9,[]),(33151,6,[1,3]),(325878151849,1,[]),(699946651,1,[1])]
+                  else
+                    [(1777,7,[]),(129787,4,[]),(1714099,1,[])]
+                else
+                  if i < 22 then
+                    [(19733641,21,[]),(15583,31,[7,31]),(1073733343,14,[]),(1149601,18,[3,11]),(2483008987,9,[]),(348895543,2,[]),(182115079,8,[]),(2830297,9,[5]),(66641023,12,[11]),(321055247677441,9,[3]),(55684873,1,[])]
+                  else
+                    [(1227091081,3,[1]),(1470889891,3,[1]),(116523007,10,[]),(170024497207,8,[1]),(148305631,6,[])]
+            else
+              if i < 27 then
+                if i < 25 then
+                  if i < 24 then
+                    [(162169,20,[19]),(73801051,15,[13]),(277083943,3,[]),(33285611521,2,[]),(323773421473,2,[])]
+                  else
+                    [(28124323,17,[]),(576571,25,[13,15]),(39728133691,6,[]),(730144717,15,[5]),(156766306231,4,[1]),(7244710663,13,[7,11]),(233044237,6,[])]
+                else
+                  if i < 26 then
+                    [(47448061,13,[7,11]),(81465286921,5,[]),(9816728497,4,[1]),(446655529,4,[]),(8126401,16,[1]),(139231231,6,[]),(31651,1,[]),(150679352671,1,[]),(2042479393,1,[])]
+                  else
+                    [(1783,31,[7]),(13715419,11,[9]),(24103551361,4,[]),(28442593,1,[]),(3631927099836289,5,[]),(80264246149,2,[]),(14399590663,6,[])]
+              else
+                if i < 29 then
+                  if i < 28 then
+                    [(735457,7,[1]),(131551,12,[1,7]),(255327769,2,[]),(16926615241,5,[]),(1440555793,3,[3]),(9864800521,3,[1,3]),(42178934089,1,[])]
+                  else
+                    [(15841,8,[5]),(39460947709,5,[1,5]),(272730423169,3,[]),(36613147,2,[]),(1032928531,1,[]),(10183226401,6,[5]),(154393,1,[])]
+                else
+                  if i < 30 then
+                    [(4860608503,14,[]),(69505384411,4,[]),(23269429921,7,[5]),(44707,1,[1]),(738800172511,2,[])]
+                  else
+                    [(3498217,15,[1]),(260317,23,[1]),(268426207,1,[]),(8701447,6,[])]
+        else
+          if i < 46 then
+            if i < 38 then
+              if i < 34 then
+                if i < 32 then
+                  [(31,34,[1,5,7,11,13,23,33]),(6764983,12,[]),(1869605659,4,[3]),(46729562587,5,[]),(8256453769,5,[]),(40985821,1,[])]
+                else
+                  if i < 33 then
+                    [(77089,8,[]),(8701951,15,[9,11]),(110221,10,[5,7]),(388694540107,3,[]),(48106238101,1,[])]
+                  else
+                    [(357457,15,[9]),(120258035713,9,[3]),(2606889026089,4,[1]),(1759543,6,[]),(1515144967,1,[]),(157672275931,4,[])]
+              else
+                if i < 36 then
+                  if i < 35 then
+                    [(32251777,12,[]),(46210934593,9,[]),(6073286143,11,[]),(14216753737,3,[]),(70923948817,6,[])]
+                  else
+                    [(178747,5,[]),(78919181083,9,[]),(37183,1,[]),(321817,6,[1])]
+                else
+                  if i < 37 then
+                    [(109722427,18,[]),(2820523,6,[]),(73224517,19,[13]),(72073,13,[7]),(32679903103,7,[7]),(162930418459,4,[]),(5173015963639,7,[]),(3571789021,1,[]),(729691423,1,[]),(446823961,1,[])]
+                  else
+                    [(37,39,[1]),(183769,19,[3,9]),(7995391,7,[1,5]),(1040179177,1,[])]
+            else
+              if i < 42 then
+                if i < 40 then
+                  if i < 39 then
+                    [(718651,18,[1,13]),(41308363,16,[]),(32505793,17,[]),(630582519241,7,[1]),(2064113347,2,[]),(17325313,10,[]),(12146480641,1,[]),(379510783,6,[]),(1685503,6,[])]
+                  else
+                    [(226441,24,[3,7,17]),(33673,4,[3]),(1741858213,2,[])]
+                else
+                  if i < 41 then
+                    [(10625282593,11,[]),(247777,2,[]),(7090903903,12,[])]
+                  else
+                    [(38273023,13,[]),(75671521,9,[1]),(73573663,8,[]),(10050130903,8,[7]),(1374517,2,[]),(11557215223,6,[]),(65367673519,1,[1]),(2791164217,2,[]),(47067547651,1,[])]
+              else
+                if i < 44 then
+                  if i < 43 then
+                    [(2373247,23,[1]),(2011807,1,[]),(10379143,6,[])]
+                  else
+                    [(132571,28,[1,3,7,9,11,23]),(9510433,7,[]),(2421333289,13,[3]),(1099685761,2,[]),(5827682401,9,[])]
+                else
+                  if i < 45 then
+                    [(1470151,6,[]),(110233,6,[]),(1451898751,10,[9])]
+                  else
+                    [(444273559,4,[1]),(33060259,15,[11]),(15607,9,[5]),(10133361001,4,[]),(157928743,2,[]),(565645085623,6,[])]
+          else
+            if i < 54 then
+              if i < 50 then
+                if i < 48 then
+                  if i < 47 then
+                    [(88147,14,[5]),(6823,10,[3,7]),(2288413,5,[]),(157671030733,1,[]),(1554749390977,1,[])]
+                  else
+                    [(15032385529,4,[]),(13607761,3,[3]),(81767280103,9,[3,7])]
+                else
+                  if i < 49 then
+                    [(37447,9,[5,9]),(16219417,2,[]),(154974228001,6,[]),(1231764727,6,[])]
+                  else
+                    [(131071,29,[5,9,19,23]),(28663,18,[11]),(11254387,5,[]),(13603,5,[]),(16252801,6,[]),(935322433,1,[])]
+              else
+                if i < 52 then
+                  if i < 51 then
+                    [(90420541,4,[1]),(66573031,1,[]),(303792127,6,[])]
+                  else
+                    [(4084987903,14,[11]),(3355921,6,[3]),(24293339263,22,[]),(5868788693311,2,[])]
+                else
+                  if i < 53 then
+                    [(92671,23,[5,7]),(579109,4,[1,3]),(503809,4,[]),(16839391,6,[])]
+                  else
+                    [(1057,22,[1,13,17]),(55273,17,[7]),(1470913,16,[3,7]),(8910798241,3,[3]),(263101,6,[5])]
+            else
+              if i < 58 then
+                if i < 56 then
+                  if i < 55 then
+                    [(13934748229,11,[]),(9153271,6,[5]),(260046847,9,[])]
+                  else
+                    [(8126431,14,[1,3,5]),(191317,6,[]),(180581503,16,[]),(72343,7,[]),(1506469927,11,[]),(4898909623,2,[]),(10004413,1,[]),(315342061429,1,[])]
+                else
+                  if i < 57 then
+                    [(9343,26,[15]),(111942793,10,[]),(4849627,11,[]),(1060531,6,[]),(758643289,7,[1,3]),(33320557,7,[]),(179521,1,[1]),(66970621,6,[5]),(35642914951,5,[])]
+                  else
+                    [(3515563,8,[]),(91268677,11,[9]),(37076773,10,[]),(351868423,8,[]),(7598007647359,7,[1]),(239308475779,4,[1]),(48586200577,4,[]),(1134783181087,6,[]),(1413187,1,[])]
+              else
+                if i < 60 then
+                  if i < 59 then
+                    [(56599303,14,[]),(64502791,12,[]),(3405877,2,[]),(166014721,6,[])]
+                  else
+                    [(520633,13,[7]),(6996433,14,[]),(66447289,9,[1,7,9]),(422743,4,[]),(1409173,3,[]),(1063,7,[]),(6926367649,2,[])]
+                else
+                  if i < 61 then
+                    [(1811527,11,[5]),(67099639,9,[1,3,5]),(8688172543,7,[]),(1349410889311,4,[])]
+                  else
+                    [(4194271,23,[3,15]),(61,23,[3,5,9,13,17,19]),(78822880441,7,[]),(9429127,9,[]),(2132515639,3,[])]
+      else
+        if i < 93 then
+          if i < 77 then
+            if i < 69 then
+              if i < 65 then
+                if i < 63 then
+                  [(318242209,15,[1,3,7]),(11766542467,10,[]),(4831,11,[1,5]),(261470708281,7,[]),(1328316409,3,[1,3])]
+                else
+                  if i < 64 then
+                    [(9568183,8,[]),(1518321151,11,[]),(16643371,3,[1]),(478888853281,2,[]),(8321465311,7,[1,3])]
+                  else
+                    [(228223,31,[7]),(2624053711,5,[]),(109249,3,[3]),(34139537407,6,[5])]
+              else
+                if i < 67 then
+                  if i < 66 then
+                    [(255311743,17,[7]),(531551299,9,[3]),(5587,8,[1]),(905587483,5,[]),(18538423,6,[]),(416151037,7,[]),(32438803,1,[])]
+                  else
+                    [(9459001,12,[1,3]),(718177,6,[5]),(2147477503,11,[]),(6981631,6,[]),(5287434793,1,[])]
+                else
+                  if i < 68 then
+                    [(4310147971,5,[]),(219943,13,[3]),(16097701,2,[]),(17240588671,7,[3]),(225007009,3,[])]
+                  else
+                    [(1444651903,14,[3]),(3036146017,14,[]),(1506459649,6,[]),(588593311,1,[]),(1073567479,2,[]),(111947323,6,[3]),(83969718529,4,[]),(4455398911,8,[5,7]),(435448171,1,[])]
+            else
+              if i < 73 then
+                if i < 71 then
+                  if i < 70 then
+                    [(3583,33,[3,11,19]),(18643,4,[3]),(6873130057,7,[]),(5732344896043,1,[]),(16539463,7,[7]),(866521,1,[1]),(510655051,1,[])]
+                  else
+                    [(2154403,8,[]),(43983553,10,[3,7]),(823,23,[11]),(22611907,1,[])]
+                else
+                  if i < 72 then
+                    [(13993321,5,[3,5]),(189791713,14,[7]),(6025857973,9,[]),(499561,14,[]),(617029,1,[]),(97172892067,2,[]),(21255792001,2,[]),(119319325369,4,[])]
+                  else
+                    [(56177882587,6,[]),(135361,8,[7]),(1410943,10,[]),(34120023169,14,[7]),(16139623,6,[]),(4755769,2,[]),(9623161,6,[3]),(19399,1,[]),(429557707,1,[])]
+              else
+                if i < 75 then
+                  if i < 74 then
+                    [(73,35,[7,11,19]),(4331329,9,[1,7]),(22981633,1,[]),(332079097,9,[]),(15990781,9,[]),(60112646689,9,[5]),(75373,1,[])]
+                  else
+                    [(3640327,19,[]),(16891,2,[]),(54541,11,[5]),(47990521,1,[]),(332040193,2,[]),(66582091,1,[])]
+                else
+                  if i < 76 then
+                    [(23167,30,[5]),(1777657,9,[]),(1437301,13,[5]),(15637,19,[]),(2656632769,10,[3]),(4023103,1,[]),(5626246399,2,[]),(1261165038481,6,[])]
+                  else
+                    [(38346601,5,[]),(53539,5,[1]),(91930081,15,[3,7,9]),(42997,2,[]),(1256833,2,[]),(81816989929,5,[]),(2042828083,1,[])]
+          else
+            if i < 85 then
+              if i < 81 then
+                if i < 79 then
+                  if i < 78 then
+                    [(14680063,12,[]),(1518270463,14,[3]),(38536609,6,[]),(8475153127,6,[5])]
+                  else
+                    [(11769217,10,[1,5]),(9623167,10,[])]
+                else
+                  if i < 80 then
+                    [(45223753,3,[])]
+                  else
+                    [(108763,12,[]),(4161409,4,[]),(22817737,3,[]),(79712911,3,[]),(2343239947,2,[]),(7478385193,2,[]),(263881,6,[])]
+              else
+                if i < 83 then
+                  if i < 82 then
+                    [(2216689513,3,[]),(8113,3,[]),(151343041,9,[5]),(33777151,6,[]),(264429165733,3,[]),(1700857,1,[]),(65341,1,[1])]
+                  else
+                    []
+                else
+                  if i < 84 then
+                    [(4746493,8,[7]),(97168568353,3,[]),(6299108131,4,[1]),(81465325633,6,[])]
+                  else
+                    [(1186561,14,[13]),(23723851,14,[]),(28447,22,[1,9]),(19398619,6,[]),(5188003,8,[])]
+            else
+              if i < 89 then
+                if i < 87 then
+                  if i < 86 then
+                    [(265141,9,[3]),(262129,7,[1,3]),(94150687,11,[]),(213334021,2,[]),(89589331693,8,[]),(6219083634721,1,[])]
+                  else
+                    [(8305927,12,[]),(16530193,7,[]),(3036670123,7,[]),(14564863,12,[3,7]),(113197321,5,[3]),(1425013,2,[]),(64222201,9,[7]),(2354382847,10,[]),(78835982917,8,[1]),(8048401,3,[]),(8372191,6,[])]
+                else
+                  if i < 88 then
+                    [(4634551,14,[5,9]),(2533354633,7,[7]),(589,8,[7]),(1188823,5,[]),(138542047,4,[]),(157213,3,[]),(9239899,6,[3]),(169198370179,3,[]),(8129977,1,[])]
+                  else
+                    [(14565367,16,[]),(11408791,8,[]),(1444092193,4,[]),(2115864577,2,[]),(681553,2,[])]
+              else
+                if i < 91 then
+                  if i < 90 then
+                    [(5611,26,[3]),(451523989,9,[9]),(10129,6,[3]),(1153183,12,[]),(261631,11,[1,5,11]),(32184313,2,[]),(5883529,8,[1]),(10033558927,4,[]),(263137,3,[]),(9225343,6,[])]
+                  else
+                    [(435073,7,[]),(73217041,3,[]),(195906343,1,[]),(8521654153,2,[])]
+                else
+                  if i < 92 then
+                    [(520092673,10,[3]),(28796001697,4,[]),(28442407,1,[1]),(110029,2,[1]),(2199001759777,4,[]),(19921459,2,[]),(31981507,1,[])]
+                  else
+                    [(16777183,22,[]),(917497,13,[1,5,13]),(266563849,7,[]),(7873,13,[3,11]),(4632799,18,[]),(1060567,9,[]),(12144607231,12,[]),(43734583,8,[]),(27060151,3,[1]),(90447691,1,[1]),(19370666311,6,[])]
+        else
+          if i < 109 then
+            if i < 101 then
+              if i < 97 then
+                if i < 95 then
+                  if i < 94 then
+                    [(220471,17,[1,5]),(1554942583,6,[]),(659054809,3,[3]),(1494350893309,1,[1])]
+                  else
+                    [(735439381,9,[7,9]),(881857,6,[]),(9586537,13,[9]),(2353,5,[]),(14062369,4,[]),(33339169,7,[3,5]),(9491659,9,[1]),(1399921,1,[]),(353251,3,[]),(333682451521801,8,[]),(24289023361,2,[]),(36783391,1,[1])]
+                else
+                  if i < 96 then
+                    [(20758297,3,[1]),(163911578773,1,[])]
+                  else
+                    [(19423,28,[3,15]),(28984321,12,[]),(1691083,16,[]),(19439136103,2,[]),(1052539,1,[]),(877782487,1,[1])]
+              else
+                if i < 99 then
+                  if i < 98 then
+                    [(165232393,12,[]),(2155074049,10,[]),(21253062151,9,[3]),(64065337,3,[]),(20067081127,2,[1])]
+                  else
+                    [(917503,25,[7]),(94891903,12,[]),(69592609,10,[1]),(91929601,7,[1,5]),(1087681,9,[3]),(3497281,12,[]),(16539241,8,[5,7]),(2959639,4,[]),(2575162459,4,[1]),(1266669841,6,[]),(45093001,1,[1]),(2372664193,3,[]),(82397299441,6,[])]
+                else
+                  if i < 100 then
+                    [(2080358881,4,[]),(272729642881,2,[])]
+                  else
+                    [(4779391,18,[]),(4898413441,7,[]),(853,9,[3]),(20599279693,10,[]),(2823097,2,[]),(3470367013,1,[]),(44784208993,1,[])]
+            else
+              if i < 105 then
+                if i < 103 then
+                  if i < 102 then
+                    [(19177,18,[]),(189791743,13,[]),(29828260291,2,[])]
+                  else
+                    [(1046521,7,[1]),(341713,3,[]),(4242253,14,[]),(23534113,8,[]),(183470791681,4,[3])]
+                else
+                  if i < 104 then
+                    [(61849,10,[]),(4261379209,7,[1]),(103,13,[3,7,11]),(13657,6,[]),(6121993,3,[3]),(264429282721,3,[]),(5817324193,9,[]),(56157337,1,[1])]
+                  else
+                    [(455167,26,[]),(58261471,18,[7]),(77161,11,[1]),(4034929,3,[]),(2027431,5,[3]),(1087687,10,[1])]
+              else
+                if i < 107 then
+                  if i < 106 then
+                    [(607,34,[1,5,21,25]),(79456894939,5,[3]),(898517857,2,[]),(5585911231,3,[1]),(1205374524547,4,[])]
+                  else
+                    [(2872801,10,[]),(125857,18,[17]),(8522760577,4,[]),(28594915321,7,[1]),(45635671,8,[])]
+                else
+                  if i < 108 then
+                    [(10297633,13,[]),(31231,11,[]),(4123,3,[3]),(82560031,6,[5]),(33291241,1,[])]
+                  else
+                    [(2903796769,3,[]),(315740287,13,[]),(1046527,9,[]),(593159041,7,[]),(4455390919,5,[1,5]),(2869,3,[1]),(27246409,1,[]),(638807407,1,[]),(29829890041,3,[]),(1745311,8,[1,7])]
+          else
+            if i < 117 then
+              if i < 113 then
+                if i < 111 then
+                  if i < 110 then
+                    [(16252861,19,[]),(9621943,13,[]),(8444251,11,[3]),(939516703,9,[3]),(9876457,3,[])]
+                  else
+                    [(376614817,16,[]),(9397,16,[1,9]),(361,9,[3,5,9]),(34650409,13,[5]),(1048537,6,[]),(7891,3,[3]),(94709689,2,[]),(191150917,2,[]),(19173247,6,[]),(1080864091,3,[])]
+                else
+                  if i < 112 then
+                    [(54120229,11,[]),(21977671,13,[]),(79134889,15,[]),(1517286577,6,[])]
+                  else
+                    [(2574926533,5,[]),(129399397,7,[]),(39460759543,6,[])]
+              else
+                if i < 115 then
+                  if i < 114 then
+                    [(277047889,7,[1]),(648697,8,[1,5]),(3709992961,7,[1]),(132241471,4,[]),(12146163703,9,[]),(2556780991,4,[]),(272961377641,3,[]),(266316133,5,[]),(15196015294717,13,[1,5]),(1033094527,7,[]),(220993,1,[])]
+                  else
+                    [(22561249,6,[]),(109971267403,1,[]),(532571275273,3,[]),(6803971,4,[]),(16909056852733,2,[]),(295829467,1,[])]
+                else
+                  if i < 116 then
+                    []
+                  else
+                    [(11491147,13,[]),(76545829,9,[3]),(1678051,6,[]),(14152249,17,[11,15]),(129891361,5,[]),(54583,10,[]),(14110081,1,[]),(39191276911,1,[]),(12146156929,2,[])]
+            else
+              if i < 121 then
+                if i < 119 then
+                  if i < 118 then
+                    [(8590843,15,[]),(132894577,9,[]),(884641,3,[1,3])]
+                  else
+                    [(47439871,15,[3,13,15]),(6072286243,11,[3]),(469627393,2,[]),(67554007,7,[]),(94089727,6,[]),(3108995679337,2,[])]
+                else
+                  if i < 120 then
+                    [(594487,7,[1]),(134199277,15,[]),(1037585468767,1,[]),(1554757894177,1,[])]
+                  else
+                    [(19791721,9,[5,7]),(22459,9,[1,3]),(4432775329,8,[5,7]),(148963,14,[3,11]),(858995161,6,[1]),(24377441149,2,[])]
+              else
+                if i < 123 then
+                  if i < 122 then
+                    [(39277,7,[1,5]),(230368012969,2,[]),(189659737,4,[]),(28983805951,10,[9]),(115196760859,1,[])]
+                  else
+                    [(74167,23,[13,21]),(10183750081,7,[7]),(556920679,2,[1]),(8255244793,4,[]),(33285860863,9,[3]),(907635244543,1,[])]
+                else
+                  if i < 124 then
+                    [(9661,20,[]),(523207,18,[1]),(4261412863,13,[]),(91258201,17,[7,11,17]),(92491,8,[]),(636484417,9,[]),(157839294433,1,[]),(754157233,1,[]),(388676998561,1,[]),(264429298303,7,[])]
+                  else
+                    [(29913416833,7,[7]),(66212167,3,[]),(2143059961,4,[])]
+    else
+      if i < 188 then
+        if i < 156 then
+          if i < 140 then
+            if i < 132 then
+              if i < 128 then
+                if i < 126 then
+                  [(79560097,17,[5]),(440881,9,[7]),(3036667903,7,[]),(431488201,4,[]),(17398441,2,[])]
+                else
+                  if i < 127 then
+                    [(40537,18,[13]),(94895947,6,[]),(730065001,11,[]),(137437511683,5,[3]),(66977719,4,[]),(1321814569,3,[]),(8170488121,3,[]),(2887,6,[5]),(3012929077,1,[])]
+                  else
+                    [(127,38,[25]),(90241153,3,[]),(3435934609,2,[]),(694261609,1,[1]),(218497,1,[1])]
+              else
+                if i < 130 then
+                  if i < 129 then
+                    [(507901,27,[19]),(11286343,21,[3,7]),(1015423,14,[3]),(157645610539,3,[3]),(153976831,6,[]),(1149457,6,[])]
+                  else
+                    [(11861887,18,[9,13]),(4634593,11,[]),(759032161,16,[13]),(11173,13,[11]),(5110455007,8,[1]),(17732013601,6,[]),(46228864873,1,[]),(8156219527,2,[1]),(33763,1,[])]
+                else
+                  if i < 131 then
+                    [(11282329,13,[3]),(2545922497,10,[1,9]),(27898961119,5,[]),(37027,1,[]),(865917751,3,[]),(151144552411,4,[])]
+                  else
+                    [(850519,6,[]),(126133,4,[]),(939522247,11,[5]),(18918001,6,[]),(34807807,6,[5]),(38797201,1,[]),(626439557761,1,[]),(13183,6,[])]
+            else
+              if i < 136 then
+                if i < 134 then
+                  if i < 133 then
+                    [(1387,12,[5]),(75181,13,[5,7]),(129006853,12,[]),(18306817,4,[]),(40543,10,[]),(9195517,6,[]),(2866731121,6,[3]),(156749220769,1,[])]
+                  else
+                    [(3515137,19,[13]),(133,9,[3]),(1073911,14,[]),(632035201,4,[]),(217963513,3,[]),(106667101,1,[1]),(4350967,7,[1]),(66042273259,1,[])]
+                else
+                  if i < 135 then
+                    [(179170711,5,[1,5]),(4295497,14,[9]),(27493,9,[3]),(130022401,4,[]),(29228833,7,[]),(56885017,4,[]),(137437872127,9,[]),(529696729,1,[1]),(4065079,1,[])]
+                  else
+                    [(44311,7,[7]),(47068479457,4,[1]),(526231,11,[5,11]),(2366563,2,[]),(17182591,6,[])]
+              else
+                if i < 138 then
+                  if i < 137 then
+                    [(889,28,[1,5,9,11,17]),(847261,4,[1]),(6913,6,[]),(4782439,4,[]),(2104771,5,[]),(39506281,4,[])]
+                  else
+                    [(32767,11,[]),(308295907,12,[])]
+                else
+                  if i < 139 then
+                    [(3670009,19,[]),(2130702241,14,[]),(151895047,15,[]),(116522119,7,[1,7]),(3758096383,8,[]),(134692009,2,[]),(588365473,1,[])]
+                  else
+                    [(64897,5,[1]),(13921603,5,[3]),(444409,4,[]),(734196223,6,[]),(11524487431,6,[]),(39845887,6,[])]
+          else
+            if i < 148 then
+              if i < 144 then
+                if i < 142 then
+                  if i < 141 then
+                    [(741343,24,[7,11]),(253317121,13,[11,13]),(408517,9,[9]),(269383129,7,[]),(4745319043,5,[]),(45993631,6,[])]
+                  else
+                    [(130159,14,[1,7]),(65401,21,[3,9,13]),(620755771,15,[5,7]),(40734769057,4,[]),(376545823,13,[]),(157839086623,2,[])]
+                else
+                  if i < 143 then
+                    [(117440281,11,[3]),(1518338047,15,[]),(8797482121,3,[]),(55111,7,[1,5,7]),(68730217,4,[]),(2115864631,4,[]),(24103518847,6,[])]
+                  else
+                    [(46327,19,[13]),(3555307,16,[13]),(870636313,12,[]),(35461974409,14,[1,5]),(79004401,11,[]),(1440560929,9,[3,7]),(1147,3,[1]),(11767071907,3,[]),(16207,1,[1]),(111671047,6,[5])]
+              else
+                if i < 146 then
+                  if i < 145 then
+                    [(2466721,16,[7,9]),(36037,16,[1,5]),(5148907,14,[5]),(75932723203,9,[]),(2454182011,2,[]),(9796817539,1,[])]
+                  else
+                    [(16252897,13,[1]),(20367540223,11,[]),(18489307,7,[]),(1651,6,[1]),(516026527,2,[1]),(8444287,12,[]),(8662657,7,[1,5])]
+                else
+                  if i < 147 then
+                    [(1048573,23,[11,23]),(22987,18,[9]),(536866807,16,[]),(3409,18,[3,11]),(33292033,24,[23]),(8071051,13,[7,9]),(33058603,4,[]),(9446534491,7,[]),(150678863593,1,[]),(7927,6,[]),(322681,1,[]),(33059653663,6,[])]
+                  else
+                    [(109081,13,[3]),(116522881,10,[]),(65407,10,[]),(8838261343,3,[]),(12051271681,2,[])]
+            else
+              if i < 152 then
+                if i < 150 then
+                  if i < 149 then
+                    [(3381871,9,[3,7,9]),(55117,7,[1]),(2636219263,6,[]),(14489372983,5,[])]
+                  else
+                    [(233044111,8,[]),(611742871,1,[]),(355063,8,[7]),(388693428043,3,[3]),(11398561,2,[]),(79004407,6,[]),(22642357,1,[])]
+                else
+                  if i < 151 then
+                    [(72187,9,[9]),(5840519401,3,[]),(108331,2,[1]),(2065853893,14,[3,7]),(2616108521011,3,[]),(186896795647,8,[])]
+                  else
+                    [(151,31,[5]),(2941767841,1,[]),(8910798841,3,[1])]
+              else
+                if i < 154 then
+                  if i < 153 then
+                    [(7933,14,[3,7]),(735444961,7,[7]),(4921,4,[3]),(371686080439,3,[3])]
+                  else
+                    [(1321868059,4,[]),(39187073953,1,[]),(538766131,5,[]),(2491579,1,[]),(8322811,3,[3])]
+                else
+                  if i < 155 then
+                    [(16660279,8,[1]),(2413,12,[]),(934803721,12,[]),(8521164783583,14,[]),(11407351,1,[]),(10377247,6,[]),(33485311,7,[1,3]),(40735002751,6,[]),(6777907,1,[1]),(11466924361,3,[3]),(29679848311,7,[7])]
+                  else
+                    [(23538433,12,[]),(1159,6,[5]),(83007361,10,[1])]
+        else
+          if i < 172 then
+            if i < 164 then
+              if i < 160 then
+                if i < 158 then
+                  if i < 157 then
+                    [(94136773813,2,[]),(3382381,6,[3])]
+                  else
+                    [(2965471,23,[9]),(1979041,24,[23]),(1763683,15,[]),(17821457479,6,[]),(136364134561,4,[]),(2087473,10,[]),(12146611531,3,[]),(40453884511,1,[]),(24292290691,2,[]),(1663,6,[]),(179371,1,[]),(12437593317769,1,[])]
+                else
+                  if i < 159 then
+                    [(149503,39,[23]),(14039341,8,[]),(1087741,16,[5]),(1171620217,3,[]),(54985411291,3,[]),(777484957,6,[]),(1059406651,1,[])]
+                  else
+                    [(29212543,19,[]),(8419201,18,[]),(5166241,7,[7]),(364845727,2,[]),(47117377,7,[]),(577459,2,[])]
+              else
+                if i < 162 then
+                  if i < 161 then
+                    [(20595463,13,[7]),(132239761,12,[3,9]),(9372733477,7,[]),(905588833,9,[3]),(469758457,8,[]),(115914689923,9,[]),(27429691,3,[1,3]),(6937,3,[1]),(32251903,6,[]),(2449454191,4,[1]),(77070463,6,[]),(361026763,1,[])]
+                  else
+                    [(13213,14,[]),(3036521857,5,[]),(111103,8,[]),(269233,2,[]),(2036614393729,1,[])]
+                else
+                  if i < 163 then
+                    [(4811581,13,[1,5]),(308641,18,[5,17]),(48975031,11,[5]),(1806014689,6,[]),(57968863,10,[])]
+                  else
+                    [(4681,21,[3,5]),(27271,8,[1,5]),(8169964321,8,[7]),(153970591,9,[3]),(188388835291,3,[]),(1567200991,8,[5]),(1032052927,3,[1]),(9876511,6,[]),(22575103,6,[])]
+            else
+              if i < 168 then
+                if i < 166 then
+                  if i < 165 then
+                    [(1766953,14,[]),(214267,3,[]),(2064113473,6,[]),(16981,6,[1])]
+                  else
+                    [(8419207,20,[]),(7146734209,8,[]),(1272971263,13,[]),(5287470283,7,[]),(137940153529,6,[]),(1287455971,3,[3])]
+                else
+                  if i < 167 then
+                    [(216479383,6,[]),(1440545641,9,[]),(131941,12,[1,9]),(88267,3,[]),(1478510303713,5,[]),(1470884011,3,[])]
+                  else
+                    [(56893,22,[]),(3428827,8,[]),(80829513601,4,[]),(19023457,6,[]),(9196807,9,[5]),(2568441981419527,6,[])]
+              else
+                if i < 170 then
+                  if i < 169 then
+                    [(1820671,16,[3,5]),(188301121,10,[])]
+                  else
+                    [(1373641,2,[]),(2473021,1,[1]),(524257,6,[])]
+                else
+                  if i < 171 then
+                    [(741373,21,[]),(135961,12,[3,11]),(1800040897,5,[5]),(23558779,2,[]),(4745835631,2,[]),(11837581,1,[1])]
+                  else
+                    [(6697,18,[]),(4932594943,9,[3]),(872647,10,[]),(9492991,7,[]),(4134643,4,[]),(9709,2,[1]),(903047971,7,[5,7]),(73499497,4,[]),(452794633,1,[]),(20067117847,3,[1])]
+          else
+            if i < 180 then
+              if i < 176 then
+                if i < 174 then
+                  if i < 173 then
+                    [(3937,19,[1,13]),(859152841,1,[]),(449972641,6,[]),(226168993,3,[]),(116916223,6,[]),(1755578257,2,[1])]
+                  else
+                    [(1410793,17,[3,7]),(66584449,16,[]),(19686103,3,[]),(315679319203,2,[]),(1131297448321,1,[])]
+                else
+                  if i < 175 then
+                    [(5091590143,13,[]),(519568417,6,[]),(11550861793,2,[]),(1280559253,1,[]),(66570754051,1,[]),(899809321,2,[]),(1459375669,2,[]),(612366631,6,[])]
+                  else
+                    [(1748641,7,[1,7]),(481034895361,6,[]),(38741562529,2,[]),(9211,7,[5]),(41198649721,7,[1]),(633334921,7,[1]),(261438842689,7,[]),(30064711903,10,[]),(4693,3,[]),(39331,1,[]),(63963007,8,[1,5])]
+              else
+                if i < 178 then
+                  if i < 177 then
+                    [(3439,19,[9]),(29359897,16,[5]),(427,9,[1,9]),(182542687,6,[5])]
+                  else
+                    [(1994623,20,[7,11]),(2121127,21,[1]),(11767057,12,[1,5]),(8069827,3,[]),(115184008609,2,[]),(523261,6,[3]),(271505371,1,[]),(23881321,4,[])]
+                else
+                  if i < 179 then
+                    [(24605959,8,[]),(67876351,7,[5]),(2490349,2,[]),(294601,1,[]),(874411,1,[])]
+                  else
+                    [(18834857953,5,[]),(11940751,7,[]),(44857,2,[]),(1797035683,2,[]),(219553,2,[]),(27054967,6,[])]
+            else
+              if i < 184 then
+                if i < 182 then
+                  if i < 181 then
+                    [(79167337,10,[]),(109867,14,[]),(54118039,5,[1,3]),(2852293,2,[]),(2513548567,1,[])]
+                  else
+                    [(181,34,[3,5,7,9,11,17,23,31]),(4699,32,[1,3,15]),(226439329,1,[]),(11681049727,11,[5,9]),(4224511,6,[5])]
+                else
+                  if i < 183 then
+                    [(295609,4,[]),(38884793929,4,[]),(29359903,7,[]),(433,7,[3]),(20367379369,4,[])]
+                  else
+                    [(4816873,17,[]),(1834993,15,[]),(2227695463,9,[]),(82365797269,1,[])]
+              else
+                if i < 186 then
+                  if i < 185 then
+                    [(216449281,6,[1,3,5]),(20366205193,5,[]),(1262961151,10,[3]),(13854592513,1,[]),(192984185731,2,[]),(6777937,2,[]),(4453742929,1,[])]
+                  else
+                    [(5636641,19,[1]),(1033114177,11,[5]),(116518903,10,[]),(440941,9,[3,9]),(1254194977,2,[]),(40424584807,1,[1])]
+                else
+                  if i < 187 then
+                    [(2147483647,26,[]),(306181783,5,[]),(2545792033,5,[]),(17225563,3,[3]),(265780321,9,[]),(556721449,4,[]),(6811573,7,[3,7]),(5189611,4,[]),(31561,4,[]),(1065315721,2,[1]),(72223,6,[])]
+                  else
+                    [(23548755931,7,[]),(4860673921,4,[]),(6073351807,9,[9])]
+      else
+        if i < 219 then
+          if i < 203 then
+            if i < 195 then
+              if i < 191 then
+                if i < 189 then
+                  [(322723,12,[]),(65011447,18,[5,9]),(5700649,5,[3]),(154051,3,[1]),(289591,2,[]),(126943,6,[]),(3489841,6,[])]
+                else
+                  if i < 190 then
+                    [(255353533,9,[]),(56251297,4,[]),(2083489,2,[]),(223816387,2,[])]
+                  else
+                    [(253951,19,[1,5,7,17]),(16836517,21,[21]),(648523,6,[]),(379518967,17,[]),(574729,7,[1]),(460783780393,6,[]),(307509327703,6,[]),(1224734359,1,[]),(66977281,1,[])]
+              else
+                if i < 193 then
+                  if i < 192 then
+                    [(47077249,12,[]),(13415137,2,[]),(8059801,7,[]),(591658897,4,[]),(2224167927493,4,[]),(4099432591,1,[]),(365016439,1,[])]
+                  else
+                    [(64503427,16,[1,13]),(1447,25,[]),(37591,13,[1,7,13]),(607576063,13,[3]),(4597759,8,[1,7]),(1433365561,7,[1]),(57968893,11,[7]),(128958721,2,[1]),(124939,2,[])]
+                else
+                  if i < 194 then
+                    [(57598458121,8,[]),(46879,4,[]),(9861071329,5,[]),(41306761,2,[1]),(515124481,1,[]),(870623311,1,[])]
+                  else
+                    [(1951,19,[3,7,11,17]),(55833889,19,[7,9]),(138531361,3,[]),(5883282817,4,[]),(1155547,3,[]),(70705635703,9,[3])]
+            else
+              if i < 199 then
+                if i < 197 then
+                  if i < 196 then
+                    [(636452863,12,[]),(149791,13,[7]),(28796002303,7,[]),(8227,2,[1]),(183859201,6,[1]),(139185217,6,[])]
+                  else
+                    [(1178641,15,[3,7]),(8658943,9,[7]),(252451,3,[1]),(45887263,16,[3]),(134688553,1,[])]
+                else
+                  if i < 198 then
+                    [(9458881,6,[]),(306151423,8,[]),(2067433,9,[3]),(3276751,6,[]),(1735163197,5,[1,5]),(529703569,2,[]),(651756139201,1,[]),(15272749530889,1,[])]
+                  else
+                    [(18019,12,[1]),(1241504179,11,[]),(176149,5,[]),(34288894087,2,[])]
+              else
+                if i < 201 then
+                  if i < 200 then
+                    [(524287,27,[1,5]),(16646017,18,[1,9]),(3640201,11,[11]),(4024231,6,[1]),(73993,1,[]),(3709276696003,1,[]),(5598026593,1,[])]
+                  else
+                    [(27559,11,[1,3]),(1957,8,[]),(64699717,2,[1]),(340807,2,[1]),(9673237179493,1,[]),(2366631259,3,[1])]
+                else
+                  if i < 202 then
+                    [(703,7,[3,7]),(3491611,2,[]),(116916001,3,[])]
+                  else
+                    [(1202743,25,[3]),(11524290961,4,[]),(3967,11,[1,5,9]),(58701823,9,[7]),(17821563697,3,[])]
+          else
+            if i < 211 then
+              if i < 207 then
+                if i < 205 then
+                  if i < 204 then
+                    [(40363,7,[]),(44881,5,[]),(349876633,8,[]),(2093041,6,[])]
+                  else
+                    [(23230224649,22,[]),(1691191,7,[1]),(269384197,16,[13]),(11769343,6,[]),(39109,1,[]),(37603,1,[])]
+                else
+                  if i < 206 then
+                    [(134239,15,[3,7]),(7019671,8,[1]),(543871,11,[1,3,11]),(9721142857,3,[]),(213334141,1,[]),(8522758417,6,[])]
+                  else
+                    [(23047,5,[1]),(528476241991,2,[]),(1963,5,[]),(28120489,1,[]),(179671,6,[]),(8675637174487,2,[]),(1191703,6,[])]
+              else
+                if i < 209 then
+                  if i < 208 then
+                    [(9875551,9,[3]),(44383,26,[3,15,23]),(466091143,6,[]),(2405791,12,[1,9]),(10244473843,5,[]),(154321,8,[1]),(15769,2,[]),(255850531,1,[]),(2175373,10,[])]
+                  else
+                    [(1032056737,7,[1]),(19705607353,9,[]),(8491,7,[1,3]),(314209,3,[]),(874441,1,[1])]
+                else
+                  if i < 210 then
+                    [(1213,15,[]),(28321,15,[]),(65971,16,[1,7,9,15]),(44887,12,[]),(1052401,11,[3,7,9,11]),(158334523,5,[]),(327660127,8,[]),(48755627737,8,[]),(3471037,1,[1]),(5027096983,1,[]),(716334631,4,[]),(7371776584033,1,[])]
+                  else
+                    [(94150561,13,[1]),(24487519,7,[5])]
+            else
+              if i < 215 then
+                if i < 213 then
+                  if i < 212 then
+                    [(370687,25,[1,9,13,25]),(63463,25,[]),(105631,9,[]),(20366433379,2,[]),(5027239,3,[]),(66213007,3,[1]),(4231729189,5,[]),(44687289721,1,[]),(57189830641,6,[]),(6522697,1,[])]
+                  else
+                    [(33938173,13,[]),(14110177,2,[]),(19595507713,2,[]),(3774771934702729,5,[3]),(4336237,1,[])]
+                else
+                  if i < 214 then
+                    [(68718821377,9,[9]),(14914915687,4,[]),(556737289,16,[1,3,5,7]),(42883,1,[])]
+                  else
+                    [(66120391,6,[]),(888546991,5,[]),(7055071,9,[7,9])]
+              else
+                if i < 217 then
+                  if i < 216 then
+                    [(602113,13,[7]),(16279,27,[9,21]),(1995163,3,[3]),(34120009507,6,[]),(16776553,1,[]),(660934921,1,[])]
+                  else
+                    [(4576699,9,[5]),(2820703,11,[3]),(31591,3,[3]),(108397,1,[])]
+                else
+                  if i < 218 then
+                    [(532672417,8,[]),(217,18,[1,9]),(7747,5,[1]),(2174881,7,[7]),(9253,3,[]),(47354881,2,[])]
+                  else
+                    [(18541,15,[7,9,13,15])]
+        else
+          if i < 235 then
+            if i < 227 then
+              if i < 223 then
+                if i < 221 then
+                  if i < 220 then
+                    [(133168771,11,[11]),(18793,16,[3]),(8251,16,[5,9,15]),(68182084489,6,[]),(432943,2,[]),(1755211,3,[])]
+                  else
+                    [(1082281,7,[]),(1744921,16,[1]),(38272951,5,[5]),(120224580361,4,[]),(1215159241,1,[]),(8321304577,4,[]),(192826786177,4,[]),(535764991,6,[]),(32024557,1,[])]
+                else
+                  if i < 222 then
+                    [(180070633,5,[]),(4237,6,[]),(499711,14,[7]),(13993471,13,[13]),(22565623,10,[3]),(1233108001,6,[1,3,5]),(1811514409,2,[])]
+                  else
+                    [(28984447,10,[1,9]),(409603,5,[]),(2594809,4,[3]),(429497617,2,[]),(31597,1,[]),(266286886903,6,[3])]
+              else
+                if i < 225 then
+                  if i < 224 then
+                    [(223,33,[3,19]),(27331,22,[9,21]),(32505727,10,[]),(2580001,15,[3,5]),(1799948833,9,[3]),(7022294491,8,[3]),(54418027,2,[])]
+                  else
+                    [(189759487,13,[]),(589321,9,[1,9]),(539623,2,[]),(43609717,5,[]),(45130777,2,[]),(3527527,6,[]),(365074453,6,[])]
+                else
+                  if i < 226 then
+                    [(1297393,9,[3]),(10112563321,4,[]),(4160741383,7,[]),(554095777,7,[]),(353131,4,[3]),(40132828471,1,[]),(393135455941,6,[]),(262363444411,7,[7]),(7419985921,8,[])]
+                  else
+                    [(89833,15,[15]),(16660351,9,[]),(154591,6,[3]),(14399497993,1,[])]
+            else
+              if i < 231 then
+                if i < 229 then
+                  if i < 228 then
+                    [(8062849,14,[3,9]),(7074913,11,[3,7,11]),(5189401,7,[]),(156764809219,5,[]),(4977258809599,7,[]),(3436625461,1,[])]
+                  else
+                    [(134692099,13,[1,7]),(1007491,6,[]),(24073,2,[]),(4811647,8,[]),(7995331,5,[5]),(1399867639,1,[]),(536797111,6,[5])]
+                else
+                  if i < 230 then
+                    [(455041,26,[3,9,21]),(9152191,7,[3,5,7]),(3995647,6,[])]
+                  else
+                    [(11023,17,[7,11,15]),(289633,15,[]),(264031,11,[]),(877789147,2,[]),(6072126217,2,[]),(8521148022883,1,[]),(77287,1,[1]),(250477,1,[1])]
+              else
+                if i < 233 then
+                  if i < 232 then
+                    [(1417879,12,[11]),(11682390619,7,[]),(871843711,2,[]),(118720072567,5,[]),(2115855433,1,[])]
+                  else
+                    [(574771,6,[]),(16969087,17,[1,9]),(2820217,5,[5]),(2029567,6,[5]),(8522760703,6,[]),(1493431,1,[])]
+                else
+                  if i < 234 then
+                    [(62983,21,[]),(4249,28,[7,11,13,15]),(5704459,11,[3,5,7]),(249727,12,[9]),(585735841,2,[1])]
+                  else
+                    [(37633,25,[]),(1224596353,4,[]),(367718497,3,[]),(31609,1,[]),(19593019321,8,[])]
+          else
+            if i < 243 then
+              if i < 239 then
+                if i < 237 then
+                  if i < 236 then
+                    [(9271,21,[1,3,15]),(63487,22,[]),(13962361,16,[15]),(27060043,17,[]),(7634306129503,2,[]),(55973737,1,[])]
+                  else
+                    [(487,27,[5]),(33554167,19,[5]),(2199370417,5,[1])]
+                else
+                  if i < 238 then
+                    [(18986881,14,[3]),(34631209,14,[]),(15799,4,[]),(1188973,9,[]),(18811,2,[]),(599855243263,6,[])]
+                  else
+                    [(67108351,15,[3,15]),(2942209,20,[5]),(991,25,[3,11]),(11533,19,[]),(182537227,7,[1,5]),(33291121,5,[5]),(225762439,2,[1]),(65749,2,[1]),(150866047,6,[5])]
+              else
+                if i < 241 then
+                  if i < 240 then
+                    [(44917,18,[1]),(2389759,2,[1]),(4302379,1,[])]
+                  else
+                    [(138542953,5,[]),(14328677353,3,[]),(9864961123,2,[]),(59659324039,1,[])]
+                else
+                  if i < 242 then
+                    [(1864368001,2,[1]),(2840557,2,[]),(2199002152993,5,[]),(192820348801,1,[]),(78553,6,[3]),(13045213,2,[])]
+                  else
+                    [(2080366303,10,[7]),(871854013,8,[]),(7200165409,6,[]),(460732521727,2,[]),(238572535681,1,[])]
+            else
+              if i < 247 then
+                if i < 245 then
+                  if i < 244 then
+                    [(18817,11,[1,5]),(33877,8,[]),(9796509661,8,[1]),(45198817,4,[]),(6219828937,2,[])]
+                  else
+                    [(66571993057,3,[]),(2006989,2,[]),(16259773,5,[]),(19864184671,6,[]),(2545937671,6,[]),(117440383,6,[]),(158025577,1,[])]
+                else
+                  if i < 246 then
+                    [(150343,26,[3]),(13424227,12,[9]),(1878523903,10,[]),(1046413,9,[]),(31369,1,[]),(602143,6,[])]
+                  else
+                    [(4513,8,[]),(224403031,7,[]),(3480361,1,[])]
+              else
+                if i < 249 then
+                  if i < 248 then
+                    [(247,8,[]),(450756589,4,[])]
+                  else
+                    [(11041,14,[3]),(324289,11,[5,7]),(759163051,7,[]),(931923841,4,[]),(266286399487,11,[1,5]),(1113848641,6,[1,3])]
+                else
+                  if i < 250 then
+                    [(2257,17,[1,5]),(1291393,7,[7]),(155188027,6,[]),(7337983,11,[]),(2529479857,7,[]),(348877699,4,[]),(681463,1,[])]
+                  else
+                    [(79004257,11,[]),(22982563,11,[3]),(556924321,14,[1]),(699941611,4,[]),(593229463,2,[])]
+  ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+    -- The bounded list is canonical in both directions and in ascending order.
+    v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b * v.1-1))) = true := by
+  decide +kernel
 
 set_option maxRecDepth 40000 in
-set_option maxHeartbeats 16000000 in
-theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
-    (hp : ∀ p ∈ S, p.Prime ∧ ¬ p ∣ 2^a*(19^2*181^2 : ℕ)) :
-    (∏ q ∈ (2^a*(19^2*181^2 : ℕ)).primeFactors, (1+q^(2^a*(19^2*181^2 : ℕ)).factorization q)) *
-        (∏ p ∈ S, (1+p)) ≠ (2*(2^a*(19^2*181^2 : ℕ)))*(∏ p ∈ S,p) := by
-  let Hit := ℕ × ℕ × ℕ
-  let St := ℕ × List ℕ × ℕ
-  let Step := Sum Bool (Sum St (Hit × St × St))
+set_option maxHeartbeats 8000000 in
+theorem fixedCoreCacheExists :
+  ∃ (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)),
+    let Hit := ℕ × ℕ × ℕ
+    let St := ℕ × List ℕ × ℕ
+    let Step := Sum Bool (Sum St (Hit × St × St))
+    let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+    let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+    let screen (q : ℕ) : Bool :=
+      decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+        !(small.any (proper q)) && !(proper q (hint q))
+    let subProducts (L : List ℕ) : List ℕ :=
+      L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+    let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+    let rawRow (N t : ℕ) : List Hit :=
+      if 64*N+1 < 2*t then [] else
+        (List.range 7).filterMap fun j =>
+          let b := start N t+j
+          let q := 2^b*t-1
+          if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+    let row (N t : ℕ) : List Hit :=
+      if 64*N+1 < 2*t then [] else
+        match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+        | none => rawRow N t
+        | some v =>
+          if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+            v.2.2.filterMap (fun b =>
+              let q := 2^b*t-1
+              if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+          else rawRow N t
+    let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+    let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+    let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+      v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+    let firstHit (v : List Hit) : Option Hit :=
+      v.foldl (fun (x : Option Hit) h => match x with
+        | none => some h
+        | some prev => if h.1 < prev.1 then some h else x) none
+    let debit (L : List ℕ) : ℕ → List ℕ :=
+      L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+    let den (s : St) : ℕ := 5*s.2.1.prod
+    let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+    let scale : ℕ := 2^96
+    let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+    let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+    let mersenneCost (N : ℕ) : ℕ :=
+      ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+    let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+      mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+    let below (s : St) (m : ℕ) : Bool :=
+      decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+    let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+    let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+    let step (s : St) : Step :=
+      if 2*den s ≤ 2^s.2.2 then .inl true else
+        let N := cutoff s
+        let v := hits N s.2.1
+        if below s (totalCost N s.2.1 v) then .inl false else
+          match firstHit v with
+          | none => .inr (.inl (skip s (64*N)))
+          | some h => .inr (.inr (h,skip s h.1,take s h))
+    let accepted (k : ℕ) : St → Bool :=
+      Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+        match step s with
+        | .inl _ => true
+        | .inr (.inl v) => recurse v
+        | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+    (∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+        v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) ∧ accepted 41 (6,[19,19,181],19) = true := by
   let buckets : Array ℕ := #[
     491363, 37261057798822863275694019, 1363265304310482825456210144265991, 62930973971, 20621265648227, 224928265821771583, 28926832215763, 16657602944537892293054412841,
     9635935302027976004461, 12615534671928861381833599, 125785846364016312113, 36726526382879941813, 46697412258487897, 70717034942662206847259533409, 2314562150594069, 172961575311379291193,
@@ -2403,6 +2243,762 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     if q = 495553 then 277 else
     if q = 2885960191 then 89 else
     q.gcd (buckets[q % 127]?.getD 1)
+  let rowsAt (i : ℕ) : List (ℕ × ℕ × List ℕ) :=
+    if i < 125 then
+      if i < 62 then
+        if i < 31 then
+          if i < 15 then
+            if i < 7 then
+              if i < 3 then
+                if i < 1 then
+                  []
+                else
+                  if i < 2 then
+                    [(1,57,[3,5,7,17,19,31]),(76693051,7,[]),(1328171521,3,[3]),(11838667,1,[])]
+                  else
+                    [(260045791,11,[5,9,11]),(33672907,2,[]),(27487845079,7,[1]),(9876601,4,[]),(55689121,4,[]),(337434869281,1,[]),(23995351,1,[]),(17048999874541,1,[1]),(11377845125011,1,[1])]
+              else
+                if i < 5 then
+                  if i < 4 then
+                    [(45965131,5,[]),(1709804579941,4,[]),(54975690157,9,[1])]
+                  else
+                    [(2263,14,[]),(94154371,8,[1,3,7]),(18829,9,[1,9]),(8287,13,[1]),(438889819,5,[3]),(252259,3,[])]
+                else
+                  if i < 6 then
+                    [(588587977,4,[]),(21804877,4,[]),(14399687779,7,[1]),(11399923,1,[]),(554171359,1,[1]),(74803,1,[]),(1108813087,6,[])]
+                  else
+                    [(287401,7,[1]),(5110458649,7,[1]),(7074943,13,[]),(1052449,6,[3]),(2391283,2,[]),(47068201471,7,[]),(10220910013,9,[3]),(188276863,9,[7])]
+            else
+              if i < 11 then
+                if i < 9 then
+                  if i < 8 then
+                    [(7,38,[1,5,9,17,21,29]),(16573,22,[]),(5313259873,13,[]),(188308741,13,[3,7]),(536851357,3,[]),(37657,11,[]),(1009027,1,[])]
+                  else
+                    [(259,13,[5,7,9]),(712597,5,[]),(32505763,8,[]),(146454241,5,[]),(16642871017,3,[]),(7457468287,7,[]),(5091844993,8,[3]),(302668609,1,[]),(1032053023,1,[])]
+                else
+                  if i < 10 then
+                    [(511,18,[1,7,9,11,15]),(2748961,5,[]),(898517761,6,[]),(28799375557,8,[])]
+                  else
+                    [(67353601,5,[]),(113770027,3,[]),(68718952447,6,[]),(7164657211,1,[]),(180524983,6,[]),(646631948161,2,[])]
+              else
+                if i < 13 then
+                  if i < 12 then
+                    [(1210736161,10,[]),(1769059,6,[]),(574801,13,[1]),(10220917297,7,[5]),(142572781561,4,[1])]
+                  else
+                    [(1267,14,[5]),(32893,6,[]),(10330921,8,[5]),(57598343233,1,[]),(962064285703,6,[])]
+                else
+                  if i < 14 then
+                    [(4063201,17,[1]),(23724031,12,[1,9]),(22574953,3,[]),(13,13,[3,7]),(54229,2,[1]),(150613,1,[])]
+                  else
+                    [(155383,39,[15,35]),(1433977,15,[5,9]),(857179,10,[]),(2747209,9,[3]),(8701933,6,[])]
+          else
+            if i < 23 then
+              if i < 19 then
+                if i < 17 then
+                  if i < 16 then
+                    [(11491297,4,[1]),(27430801,8,[5])]
+                  else
+                    [(5749171,22,[]),(9961453,9,[7])]
+                else
+                  if i < 18 then
+                    [(2299177,15,[5,13]),(65779,10,[3]),(274921321,6,[1]),(18848611,5,[]),(2527,1,[]),(1021,6,[3]),(294691,3,[3]),(4252410391,6,[])]
+                  else
+                    [(5791,33,[3,13,15,21]),(11342959,14,[7]),(13958881,9,[3]),(7340011,8,[]),(160909,7,[1]),(3758067649,6,[]),(63831577,4,[]),(233044231,3,[3]),(373793591263,7,[7])]
+              else
+                if i < 21 then
+                  if i < 20 then
+                    [(19,28,[1,3,5,21]),(233699593,14,[7]),(90290743,13,[]),(636483811,10,[]),(8123383,9,[]),(33151,6,[1,3]),(325878151849,1,[]),(699946651,1,[1])]
+                  else
+                    [(1777,7,[]),(129787,4,[]),(1714099,1,[])]
+                else
+                  if i < 22 then
+                    [(19733641,21,[]),(15583,31,[7,31]),(1073733343,14,[]),(1149601,18,[3,11]),(2483008987,9,[]),(348895543,2,[]),(182115079,8,[]),(2830297,9,[5]),(66641023,12,[11]),(321055247677441,9,[3]),(55684873,1,[])]
+                  else
+                    [(1227091081,3,[1]),(1470889891,3,[1]),(116523007,10,[]),(170024497207,8,[1]),(148305631,6,[])]
+            else
+              if i < 27 then
+                if i < 25 then
+                  if i < 24 then
+                    [(162169,20,[19]),(73801051,15,[13]),(277083943,3,[]),(33285611521,2,[]),(323773421473,2,[])]
+                  else
+                    [(28124323,17,[]),(576571,25,[13,15]),(39728133691,6,[]),(730144717,15,[5]),(156766306231,4,[1]),(7244710663,13,[7,11]),(233044237,6,[])]
+                else
+                  if i < 26 then
+                    [(47448061,13,[7,11]),(81465286921,5,[]),(9816728497,4,[1]),(446655529,4,[]),(8126401,16,[1]),(139231231,6,[]),(31651,1,[]),(150679352671,1,[]),(2042479393,1,[])]
+                  else
+                    [(1783,31,[7]),(13715419,11,[9]),(24103551361,4,[]),(28442593,1,[]),(3631927099836289,5,[]),(80264246149,2,[]),(14399590663,6,[])]
+              else
+                if i < 29 then
+                  if i < 28 then
+                    [(735457,7,[1]),(131551,12,[1,7]),(255327769,2,[]),(16926615241,5,[]),(1440555793,3,[3]),(9864800521,3,[1,3]),(42178934089,1,[])]
+                  else
+                    [(15841,8,[5]),(39460947709,5,[1,5]),(272730423169,3,[]),(36613147,2,[]),(1032928531,1,[]),(10183226401,6,[5]),(154393,1,[])]
+                else
+                  if i < 30 then
+                    [(4860608503,14,[]),(69505384411,4,[]),(23269429921,7,[5]),(44707,1,[1]),(738800172511,2,[])]
+                  else
+                    [(3498217,15,[1]),(260317,23,[1]),(268426207,1,[]),(8701447,6,[])]
+        else
+          if i < 46 then
+            if i < 38 then
+              if i < 34 then
+                if i < 32 then
+                  [(31,34,[1,5,7,11,13,23,33]),(6764983,12,[]),(1869605659,4,[3]),(46729562587,5,[]),(8256453769,5,[]),(40985821,1,[])]
+                else
+                  if i < 33 then
+                    [(77089,8,[]),(8701951,15,[9,11]),(110221,10,[5,7]),(388694540107,3,[]),(48106238101,1,[])]
+                  else
+                    [(357457,15,[9]),(120258035713,9,[3]),(2606889026089,4,[1]),(1759543,6,[]),(1515144967,1,[]),(157672275931,4,[])]
+              else
+                if i < 36 then
+                  if i < 35 then
+                    [(32251777,12,[]),(46210934593,9,[]),(6073286143,11,[]),(14216753737,3,[]),(70923948817,6,[])]
+                  else
+                    [(178747,5,[]),(78919181083,9,[]),(37183,1,[]),(321817,6,[1])]
+                else
+                  if i < 37 then
+                    [(109722427,18,[]),(2820523,6,[]),(73224517,19,[13]),(72073,13,[7]),(32679903103,7,[7]),(162930418459,4,[]),(5173015963639,7,[]),(3571789021,1,[]),(729691423,1,[]),(446823961,1,[])]
+                  else
+                    [(37,39,[1]),(183769,19,[3,9]),(7995391,7,[1,5]),(1040179177,1,[])]
+            else
+              if i < 42 then
+                if i < 40 then
+                  if i < 39 then
+                    [(718651,18,[1,13]),(41308363,16,[]),(32505793,17,[]),(630582519241,7,[1]),(2064113347,2,[]),(17325313,10,[]),(12146480641,1,[]),(379510783,6,[]),(1685503,6,[])]
+                  else
+                    [(226441,24,[3,7,17]),(33673,4,[3]),(1741858213,2,[])]
+                else
+                  if i < 41 then
+                    [(10625282593,11,[]),(247777,2,[]),(7090903903,12,[])]
+                  else
+                    [(38273023,13,[]),(75671521,9,[1]),(73573663,8,[]),(10050130903,8,[7]),(1374517,2,[]),(11557215223,6,[]),(65367673519,1,[1]),(2791164217,2,[]),(47067547651,1,[])]
+              else
+                if i < 44 then
+                  if i < 43 then
+                    [(2373247,23,[1]),(2011807,1,[]),(10379143,6,[])]
+                  else
+                    [(132571,28,[1,3,7,9,11,23]),(9510433,7,[]),(2421333289,13,[3]),(1099685761,2,[]),(5827682401,9,[])]
+                else
+                  if i < 45 then
+                    [(1470151,6,[]),(110233,6,[]),(1451898751,10,[9])]
+                  else
+                    [(444273559,4,[1]),(33060259,15,[11]),(15607,9,[5]),(10133361001,4,[]),(157928743,2,[]),(565645085623,6,[])]
+          else
+            if i < 54 then
+              if i < 50 then
+                if i < 48 then
+                  if i < 47 then
+                    [(88147,14,[5]),(6823,10,[3,7]),(2288413,5,[]),(157671030733,1,[]),(1554749390977,1,[])]
+                  else
+                    [(15032385529,4,[]),(13607761,3,[3]),(81767280103,9,[3,7])]
+                else
+                  if i < 49 then
+                    [(37447,9,[5,9]),(16219417,2,[]),(154974228001,6,[]),(1231764727,6,[])]
+                  else
+                    [(131071,29,[5,9,19,23]),(28663,18,[11]),(11254387,5,[]),(13603,5,[]),(16252801,6,[]),(935322433,1,[])]
+              else
+                if i < 52 then
+                  if i < 51 then
+                    [(90420541,4,[1]),(66573031,1,[]),(303792127,6,[])]
+                  else
+                    [(4084987903,14,[11]),(3355921,6,[3]),(24293339263,22,[]),(5868788693311,2,[])]
+                else
+                  if i < 53 then
+                    [(92671,23,[5,7]),(579109,4,[1,3]),(503809,4,[]),(16839391,6,[])]
+                  else
+                    [(1057,22,[1,13,17]),(55273,17,[7]),(1470913,16,[3,7]),(8910798241,3,[3]),(263101,6,[5])]
+            else
+              if i < 58 then
+                if i < 56 then
+                  if i < 55 then
+                    [(13934748229,11,[]),(9153271,6,[5]),(260046847,9,[])]
+                  else
+                    [(8126431,14,[1,3,5]),(191317,6,[]),(180581503,16,[]),(72343,7,[]),(1506469927,11,[]),(4898909623,2,[]),(10004413,1,[]),(315342061429,1,[])]
+                else
+                  if i < 57 then
+                    [(9343,26,[15]),(111942793,10,[]),(4849627,11,[]),(1060531,6,[]),(758643289,7,[1,3]),(33320557,7,[]),(179521,1,[1]),(66970621,6,[5]),(35642914951,5,[])]
+                  else
+                    [(3515563,8,[]),(91268677,11,[9]),(37076773,10,[]),(351868423,8,[]),(7598007647359,7,[1]),(239308475779,4,[1]),(48586200577,4,[]),(1134783181087,6,[]),(1413187,1,[])]
+              else
+                if i < 60 then
+                  if i < 59 then
+                    [(56599303,14,[]),(64502791,12,[]),(3405877,2,[]),(166014721,6,[])]
+                  else
+                    [(520633,13,[7]),(6996433,14,[]),(66447289,9,[1,7,9]),(422743,4,[]),(1409173,3,[]),(1063,7,[]),(6926367649,2,[])]
+                else
+                  if i < 61 then
+                    [(1811527,11,[5]),(67099639,9,[1,3,5]),(8688172543,7,[]),(1349410889311,4,[])]
+                  else
+                    [(4194271,23,[3,15]),(61,23,[3,5,9,13,17,19]),(78822880441,7,[]),(9429127,9,[]),(2132515639,3,[])]
+      else
+        if i < 93 then
+          if i < 77 then
+            if i < 69 then
+              if i < 65 then
+                if i < 63 then
+                  [(318242209,15,[1,3,7]),(11766542467,10,[]),(4831,11,[1,5]),(261470708281,7,[]),(1328316409,3,[1,3])]
+                else
+                  if i < 64 then
+                    [(9568183,8,[]),(1518321151,11,[]),(16643371,3,[1]),(478888853281,2,[]),(8321465311,7,[1,3])]
+                  else
+                    [(228223,31,[7]),(2624053711,5,[]),(109249,3,[3]),(34139537407,6,[5])]
+              else
+                if i < 67 then
+                  if i < 66 then
+                    [(255311743,17,[7]),(531551299,9,[3]),(5587,8,[1]),(905587483,5,[]),(18538423,6,[]),(416151037,7,[]),(32438803,1,[])]
+                  else
+                    [(9459001,12,[1,3]),(718177,6,[5]),(2147477503,11,[]),(6981631,6,[]),(5287434793,1,[])]
+                else
+                  if i < 68 then
+                    [(4310147971,5,[]),(219943,13,[3]),(16097701,2,[]),(17240588671,7,[3]),(225007009,3,[])]
+                  else
+                    [(1444651903,14,[3]),(3036146017,14,[]),(1506459649,6,[]),(588593311,1,[]),(1073567479,2,[]),(111947323,6,[3]),(83969718529,4,[]),(4455398911,8,[5,7]),(435448171,1,[])]
+            else
+              if i < 73 then
+                if i < 71 then
+                  if i < 70 then
+                    [(3583,33,[3,11,19]),(18643,4,[3]),(6873130057,7,[]),(5732344896043,1,[]),(16539463,7,[7]),(866521,1,[1]),(510655051,1,[])]
+                  else
+                    [(2154403,8,[]),(43983553,10,[3,7]),(823,23,[11]),(22611907,1,[])]
+                else
+                  if i < 72 then
+                    [(13993321,5,[3,5]),(189791713,14,[7]),(6025857973,9,[]),(499561,14,[]),(617029,1,[]),(97172892067,2,[]),(21255792001,2,[]),(119319325369,4,[])]
+                  else
+                    [(56177882587,6,[]),(135361,8,[7]),(1410943,10,[]),(34120023169,14,[7]),(16139623,6,[]),(4755769,2,[]),(9623161,6,[3]),(19399,1,[]),(429557707,1,[])]
+              else
+                if i < 75 then
+                  if i < 74 then
+                    [(73,35,[7,11,19]),(4331329,9,[1,7]),(22981633,1,[]),(332079097,9,[]),(15990781,9,[]),(60112646689,9,[5]),(75373,1,[])]
+                  else
+                    [(3640327,19,[]),(16891,2,[]),(54541,11,[5]),(47990521,1,[]),(332040193,2,[]),(66582091,1,[])]
+                else
+                  if i < 76 then
+                    [(23167,30,[5]),(1777657,9,[]),(1437301,13,[5]),(15637,19,[]),(2656632769,10,[3]),(4023103,1,[]),(5626246399,2,[]),(1261165038481,6,[])]
+                  else
+                    [(38346601,5,[]),(53539,5,[1]),(91930081,15,[3,7,9]),(42997,2,[]),(1256833,2,[]),(81816989929,5,[]),(2042828083,1,[])]
+          else
+            if i < 85 then
+              if i < 81 then
+                if i < 79 then
+                  if i < 78 then
+                    [(14680063,12,[]),(1518270463,14,[3]),(38536609,6,[]),(8475153127,6,[5])]
+                  else
+                    [(11769217,10,[1,5]),(9623167,10,[])]
+                else
+                  if i < 80 then
+                    [(45223753,3,[])]
+                  else
+                    [(108763,12,[]),(4161409,4,[]),(22817737,3,[]),(79712911,3,[]),(2343239947,2,[]),(7478385193,2,[]),(263881,6,[])]
+              else
+                if i < 83 then
+                  if i < 82 then
+                    [(2216689513,3,[]),(8113,3,[]),(151343041,9,[5]),(33777151,6,[]),(264429165733,3,[]),(1700857,1,[]),(65341,1,[1])]
+                  else
+                    []
+                else
+                  if i < 84 then
+                    [(4746493,8,[7]),(97168568353,3,[]),(6299108131,4,[1]),(81465325633,6,[])]
+                  else
+                    [(1186561,14,[13]),(23723851,14,[]),(28447,22,[1,9]),(19398619,6,[]),(5188003,8,[])]
+            else
+              if i < 89 then
+                if i < 87 then
+                  if i < 86 then
+                    [(265141,9,[3]),(262129,7,[1,3]),(94150687,11,[]),(213334021,2,[]),(89589331693,8,[]),(6219083634721,1,[])]
+                  else
+                    [(8305927,12,[]),(16530193,7,[]),(3036670123,7,[]),(14564863,12,[3,7]),(113197321,5,[3]),(1425013,2,[]),(64222201,9,[7]),(2354382847,10,[]),(78835982917,8,[1]),(8048401,3,[]),(8372191,6,[])]
+                else
+                  if i < 88 then
+                    [(4634551,14,[5,9]),(2533354633,7,[7]),(589,8,[7]),(1188823,5,[]),(138542047,4,[]),(157213,3,[]),(9239899,6,[3]),(169198370179,3,[]),(8129977,1,[])]
+                  else
+                    [(14565367,16,[]),(11408791,8,[]),(1444092193,4,[]),(2115864577,2,[]),(681553,2,[])]
+              else
+                if i < 91 then
+                  if i < 90 then
+                    [(5611,26,[3]),(451523989,9,[9]),(10129,6,[3]),(1153183,12,[]),(261631,11,[1,5,11]),(32184313,2,[]),(5883529,8,[1]),(10033558927,4,[]),(263137,3,[]),(9225343,6,[])]
+                  else
+                    [(435073,7,[]),(73217041,3,[]),(195906343,1,[]),(8521654153,2,[])]
+                else
+                  if i < 92 then
+                    [(520092673,10,[3]),(28796001697,4,[]),(28442407,1,[1]),(110029,2,[1]),(2199001759777,4,[]),(19921459,2,[]),(31981507,1,[])]
+                  else
+                    [(16777183,22,[]),(917497,13,[1,5,13]),(266563849,7,[]),(7873,13,[3,11]),(4632799,18,[]),(1060567,9,[]),(12144607231,12,[]),(43734583,8,[]),(27060151,3,[1]),(90447691,1,[1]),(19370666311,6,[])]
+        else
+          if i < 109 then
+            if i < 101 then
+              if i < 97 then
+                if i < 95 then
+                  if i < 94 then
+                    [(220471,17,[1,5]),(1554942583,6,[]),(659054809,3,[3]),(1494350893309,1,[1])]
+                  else
+                    [(735439381,9,[7,9]),(881857,6,[]),(9586537,13,[9]),(2353,5,[]),(14062369,4,[]),(33339169,7,[3,5]),(9491659,9,[1]),(1399921,1,[]),(353251,3,[]),(333682451521801,8,[]),(24289023361,2,[]),(36783391,1,[1])]
+                else
+                  if i < 96 then
+                    [(20758297,3,[1]),(163911578773,1,[])]
+                  else
+                    [(19423,28,[3,15]),(28984321,12,[]),(1691083,16,[]),(19439136103,2,[]),(1052539,1,[]),(877782487,1,[1])]
+              else
+                if i < 99 then
+                  if i < 98 then
+                    [(165232393,12,[]),(2155074049,10,[]),(21253062151,9,[3]),(64065337,3,[]),(20067081127,2,[1])]
+                  else
+                    [(917503,25,[7]),(94891903,12,[]),(69592609,10,[1]),(91929601,7,[1,5]),(1087681,9,[3]),(3497281,12,[]),(16539241,8,[5,7]),(2959639,4,[]),(2575162459,4,[1]),(1266669841,6,[]),(45093001,1,[1]),(2372664193,3,[]),(82397299441,6,[])]
+                else
+                  if i < 100 then
+                    [(2080358881,4,[]),(272729642881,2,[])]
+                  else
+                    [(4779391,18,[]),(4898413441,7,[]),(853,9,[3]),(20599279693,10,[]),(2823097,2,[]),(3470367013,1,[]),(44784208993,1,[])]
+            else
+              if i < 105 then
+                if i < 103 then
+                  if i < 102 then
+                    [(19177,18,[]),(189791743,13,[]),(29828260291,2,[])]
+                  else
+                    [(1046521,7,[1]),(341713,3,[]),(4242253,14,[]),(23534113,8,[]),(183470791681,4,[3])]
+                else
+                  if i < 104 then
+                    [(61849,10,[]),(4261379209,7,[1]),(103,13,[3,7,11]),(13657,6,[]),(6121993,3,[3]),(264429282721,3,[]),(5817324193,9,[]),(56157337,1,[1])]
+                  else
+                    [(455167,26,[]),(58261471,18,[7]),(77161,11,[1]),(4034929,3,[]),(2027431,5,[3]),(1087687,10,[1])]
+              else
+                if i < 107 then
+                  if i < 106 then
+                    [(607,34,[1,5,21,25]),(79456894939,5,[3]),(898517857,2,[]),(5585911231,3,[1]),(1205374524547,4,[])]
+                  else
+                    [(2872801,10,[]),(125857,18,[17]),(8522760577,4,[]),(28594915321,7,[1]),(45635671,8,[])]
+                else
+                  if i < 108 then
+                    [(10297633,13,[]),(31231,11,[]),(4123,3,[3]),(82560031,6,[5]),(33291241,1,[])]
+                  else
+                    [(2903796769,3,[]),(315740287,13,[]),(1046527,9,[]),(593159041,7,[]),(4455390919,5,[1,5]),(2869,3,[1]),(27246409,1,[]),(638807407,1,[]),(29829890041,3,[]),(1745311,8,[1,7])]
+          else
+            if i < 117 then
+              if i < 113 then
+                if i < 111 then
+                  if i < 110 then
+                    [(16252861,19,[]),(9621943,13,[]),(8444251,11,[3]),(939516703,9,[3]),(9876457,3,[])]
+                  else
+                    [(376614817,16,[]),(9397,16,[1,9]),(361,9,[3,5,9]),(34650409,13,[5]),(1048537,6,[]),(7891,3,[3]),(94709689,2,[]),(191150917,2,[]),(19173247,6,[]),(1080864091,3,[])]
+                else
+                  if i < 112 then
+                    [(54120229,11,[]),(21977671,13,[]),(79134889,15,[]),(1517286577,6,[])]
+                  else
+                    [(2574926533,5,[]),(129399397,7,[]),(39460759543,6,[])]
+              else
+                if i < 115 then
+                  if i < 114 then
+                    [(277047889,7,[1]),(648697,8,[1,5]),(3709992961,7,[1]),(132241471,4,[]),(12146163703,9,[]),(2556780991,4,[]),(272961377641,3,[]),(266316133,5,[]),(15196015294717,13,[1,5]),(1033094527,7,[]),(220993,1,[])]
+                  else
+                    [(22561249,6,[]),(109971267403,1,[]),(532571275273,3,[]),(6803971,4,[]),(16909056852733,2,[]),(295829467,1,[])]
+                else
+                  if i < 116 then
+                    []
+                  else
+                    [(11491147,13,[]),(76545829,9,[3]),(1678051,6,[]),(14152249,17,[11,15]),(129891361,5,[]),(54583,10,[]),(14110081,1,[]),(39191276911,1,[]),(12146156929,2,[])]
+            else
+              if i < 121 then
+                if i < 119 then
+                  if i < 118 then
+                    [(8590843,15,[]),(132894577,9,[]),(884641,3,[1,3])]
+                  else
+                    [(47439871,15,[3,13,15]),(6072286243,11,[3]),(469627393,2,[]),(67554007,7,[]),(94089727,6,[]),(3108995679337,2,[])]
+                else
+                  if i < 120 then
+                    [(594487,7,[1]),(134199277,15,[]),(1037585468767,1,[]),(1554757894177,1,[])]
+                  else
+                    [(19791721,9,[5,7]),(22459,9,[1,3]),(4432775329,8,[5,7]),(148963,14,[3,11]),(858995161,6,[1]),(24377441149,2,[])]
+              else
+                if i < 123 then
+                  if i < 122 then
+                    [(39277,7,[1,5]),(230368012969,2,[]),(189659737,4,[]),(28983805951,10,[9]),(115196760859,1,[])]
+                  else
+                    [(74167,23,[13,21]),(10183750081,7,[7]),(556920679,2,[1]),(8255244793,4,[]),(33285860863,9,[3]),(907635244543,1,[])]
+                else
+                  if i < 124 then
+                    [(9661,20,[]),(523207,18,[1]),(4261412863,13,[]),(91258201,17,[7,11,17]),(92491,8,[]),(636484417,9,[]),(157839294433,1,[]),(754157233,1,[]),(388676998561,1,[]),(264429298303,7,[])]
+                  else
+                    [(29913416833,7,[7]),(66212167,3,[]),(2143059961,4,[])]
+    else
+      if i < 188 then
+        if i < 156 then
+          if i < 140 then
+            if i < 132 then
+              if i < 128 then
+                if i < 126 then
+                  [(79560097,17,[5]),(440881,9,[7]),(3036667903,7,[]),(431488201,4,[]),(17398441,2,[])]
+                else
+                  if i < 127 then
+                    [(40537,18,[13]),(94895947,6,[]),(730065001,11,[]),(137437511683,5,[3]),(66977719,4,[]),(1321814569,3,[]),(8170488121,3,[]),(2887,6,[5]),(3012929077,1,[])]
+                  else
+                    [(127,38,[25]),(90241153,3,[]),(3435934609,2,[]),(694261609,1,[1]),(218497,1,[1])]
+              else
+                if i < 130 then
+                  if i < 129 then
+                    [(507901,27,[19]),(11286343,21,[3,7]),(1015423,14,[3]),(157645610539,3,[3]),(153976831,6,[]),(1149457,6,[])]
+                  else
+                    [(11861887,18,[9,13]),(4634593,11,[]),(759032161,16,[13]),(11173,13,[11]),(5110455007,8,[1]),(17732013601,6,[]),(46228864873,1,[]),(8156219527,2,[1]),(33763,1,[])]
+                else
+                  if i < 131 then
+                    [(11282329,13,[3]),(2545922497,10,[1,9]),(27898961119,5,[]),(37027,1,[]),(865917751,3,[]),(151144552411,4,[])]
+                  else
+                    [(850519,6,[]),(126133,4,[]),(939522247,11,[5]),(18918001,6,[]),(34807807,6,[5]),(38797201,1,[]),(626439557761,1,[]),(13183,6,[])]
+            else
+              if i < 136 then
+                if i < 134 then
+                  if i < 133 then
+                    [(1387,12,[5]),(75181,13,[5,7]),(129006853,12,[]),(18306817,4,[]),(40543,10,[]),(9195517,6,[]),(2866731121,6,[3]),(156749220769,1,[])]
+                  else
+                    [(3515137,19,[13]),(133,9,[3]),(1073911,14,[]),(632035201,4,[]),(217963513,3,[]),(106667101,1,[1]),(4350967,7,[1]),(66042273259,1,[])]
+                else
+                  if i < 135 then
+                    [(179170711,5,[1,5]),(4295497,14,[9]),(27493,9,[3]),(130022401,4,[]),(29228833,7,[]),(56885017,4,[]),(137437872127,9,[]),(529696729,1,[1]),(4065079,1,[])]
+                  else
+                    [(44311,7,[7]),(47068479457,4,[1]),(526231,11,[5,11]),(2366563,2,[]),(17182591,6,[])]
+              else
+                if i < 138 then
+                  if i < 137 then
+                    [(889,28,[1,5,9,11,17]),(847261,4,[1]),(6913,6,[]),(4782439,4,[]),(2104771,5,[]),(39506281,4,[])]
+                  else
+                    [(32767,11,[]),(308295907,12,[])]
+                else
+                  if i < 139 then
+                    [(3670009,19,[]),(2130702241,14,[]),(151895047,15,[]),(116522119,7,[1,7]),(3758096383,8,[]),(134692009,2,[]),(588365473,1,[])]
+                  else
+                    [(64897,5,[1]),(13921603,5,[3]),(444409,4,[]),(734196223,6,[]),(11524487431,6,[]),(39845887,6,[])]
+          else
+            if i < 148 then
+              if i < 144 then
+                if i < 142 then
+                  if i < 141 then
+                    [(741343,24,[7,11]),(253317121,13,[11,13]),(408517,9,[9]),(269383129,7,[]),(4745319043,5,[]),(45993631,6,[])]
+                  else
+                    [(130159,14,[1,7]),(65401,21,[3,9,13]),(620755771,15,[5,7]),(40734769057,4,[]),(376545823,13,[]),(157839086623,2,[])]
+                else
+                  if i < 143 then
+                    [(117440281,11,[3]),(1518338047,15,[]),(8797482121,3,[]),(55111,7,[1,5,7]),(68730217,4,[]),(2115864631,4,[]),(24103518847,6,[])]
+                  else
+                    [(46327,19,[13]),(3555307,16,[13]),(870636313,12,[]),(35461974409,14,[1,5]),(79004401,11,[]),(1440560929,9,[3,7]),(1147,3,[1]),(11767071907,3,[]),(16207,1,[1]),(111671047,6,[5])]
+              else
+                if i < 146 then
+                  if i < 145 then
+                    [(2466721,16,[7,9]),(36037,16,[1,5]),(5148907,14,[5]),(75932723203,9,[]),(2454182011,2,[]),(9796817539,1,[])]
+                  else
+                    [(16252897,13,[1]),(20367540223,11,[]),(18489307,7,[]),(1651,6,[1]),(516026527,2,[1]),(8444287,12,[]),(8662657,7,[1,5])]
+                else
+                  if i < 147 then
+                    [(1048573,23,[11,23]),(22987,18,[9]),(536866807,16,[]),(3409,18,[3,11]),(33292033,24,[23]),(8071051,13,[7,9]),(33058603,4,[]),(9446534491,7,[]),(150678863593,1,[]),(7927,6,[]),(322681,1,[]),(33059653663,6,[])]
+                  else
+                    [(109081,13,[3]),(116522881,10,[]),(65407,10,[]),(8838261343,3,[]),(12051271681,2,[])]
+            else
+              if i < 152 then
+                if i < 150 then
+                  if i < 149 then
+                    [(3381871,9,[3,7,9]),(55117,7,[1]),(2636219263,6,[]),(14489372983,5,[])]
+                  else
+                    [(233044111,8,[]),(611742871,1,[]),(355063,8,[7]),(388693428043,3,[3]),(11398561,2,[]),(79004407,6,[]),(22642357,1,[])]
+                else
+                  if i < 151 then
+                    [(72187,9,[9]),(5840519401,3,[]),(108331,2,[1]),(2065853893,14,[3,7]),(2616108521011,3,[]),(186896795647,8,[])]
+                  else
+                    [(151,31,[5]),(2941767841,1,[]),(8910798841,3,[1])]
+              else
+                if i < 154 then
+                  if i < 153 then
+                    [(7933,14,[3,7]),(735444961,7,[7]),(4921,4,[3]),(371686080439,3,[3])]
+                  else
+                    [(1321868059,4,[]),(39187073953,1,[]),(538766131,5,[]),(2491579,1,[]),(8322811,3,[3])]
+                else
+                  if i < 155 then
+                    [(16660279,8,[1]),(2413,12,[]),(934803721,12,[]),(8521164783583,14,[]),(11407351,1,[]),(10377247,6,[]),(33485311,7,[1,3]),(40735002751,6,[]),(6777907,1,[1]),(11466924361,3,[3]),(29679848311,7,[7])]
+                  else
+                    [(23538433,12,[]),(1159,6,[5]),(83007361,10,[1])]
+        else
+          if i < 172 then
+            if i < 164 then
+              if i < 160 then
+                if i < 158 then
+                  if i < 157 then
+                    [(94136773813,2,[]),(3382381,6,[3])]
+                  else
+                    [(2965471,23,[9]),(1979041,24,[23]),(1763683,15,[]),(17821457479,6,[]),(136364134561,4,[]),(2087473,10,[]),(12146611531,3,[]),(40453884511,1,[]),(24292290691,2,[]),(1663,6,[]),(179371,1,[]),(12437593317769,1,[])]
+                else
+                  if i < 159 then
+                    [(149503,39,[23]),(14039341,8,[]),(1087741,16,[5]),(1171620217,3,[]),(54985411291,3,[]),(777484957,6,[]),(1059406651,1,[])]
+                  else
+                    [(29212543,19,[]),(8419201,18,[]),(5166241,7,[7]),(364845727,2,[]),(47117377,7,[]),(577459,2,[])]
+              else
+                if i < 162 then
+                  if i < 161 then
+                    [(20595463,13,[7]),(132239761,12,[3,9]),(9372733477,7,[]),(905588833,9,[3]),(469758457,8,[]),(115914689923,9,[]),(27429691,3,[1,3]),(6937,3,[1]),(32251903,6,[]),(2449454191,4,[1]),(77070463,6,[]),(361026763,1,[])]
+                  else
+                    [(13213,14,[]),(3036521857,5,[]),(111103,8,[]),(269233,2,[]),(2036614393729,1,[])]
+                else
+                  if i < 163 then
+                    [(4811581,13,[1,5]),(308641,18,[5,17]),(48975031,11,[5]),(1806014689,6,[]),(57968863,10,[])]
+                  else
+                    [(4681,21,[3,5]),(27271,8,[1,5]),(8169964321,8,[7]),(153970591,9,[3]),(188388835291,3,[]),(1567200991,8,[5]),(1032052927,3,[1]),(9876511,6,[]),(22575103,6,[])]
+            else
+              if i < 168 then
+                if i < 166 then
+                  if i < 165 then
+                    [(1766953,14,[]),(214267,3,[]),(2064113473,6,[]),(16981,6,[1])]
+                  else
+                    [(8419207,20,[]),(7146734209,8,[]),(1272971263,13,[]),(5287470283,7,[]),(137940153529,6,[]),(1287455971,3,[3])]
+                else
+                  if i < 167 then
+                    [(216479383,6,[]),(1440545641,9,[]),(131941,12,[1,9]),(88267,3,[]),(1478510303713,5,[]),(1470884011,3,[])]
+                  else
+                    [(56893,22,[]),(3428827,8,[]),(80829513601,4,[]),(19023457,6,[]),(9196807,9,[5]),(2568441981419527,6,[])]
+              else
+                if i < 170 then
+                  if i < 169 then
+                    [(1820671,16,[3,5]),(188301121,10,[])]
+                  else
+                    [(1373641,2,[]),(2473021,1,[1]),(524257,6,[])]
+                else
+                  if i < 171 then
+                    [(741373,21,[]),(135961,12,[3,11]),(1800040897,5,[5]),(23558779,2,[]),(4745835631,2,[]),(11837581,1,[1])]
+                  else
+                    [(6697,18,[]),(4932594943,9,[3]),(872647,10,[]),(9492991,7,[]),(4134643,4,[]),(9709,2,[1]),(903047971,7,[5,7]),(73499497,4,[]),(452794633,1,[]),(20067117847,3,[1])]
+          else
+            if i < 180 then
+              if i < 176 then
+                if i < 174 then
+                  if i < 173 then
+                    [(3937,19,[1,13]),(859152841,1,[]),(449972641,6,[]),(226168993,3,[]),(116916223,6,[]),(1755578257,2,[1])]
+                  else
+                    [(1410793,17,[3,7]),(66584449,16,[]),(19686103,3,[]),(315679319203,2,[]),(1131297448321,1,[])]
+                else
+                  if i < 175 then
+                    [(5091590143,13,[]),(519568417,6,[]),(11550861793,2,[]),(1280559253,1,[]),(66570754051,1,[]),(899809321,2,[]),(1459375669,2,[]),(612366631,6,[])]
+                  else
+                    [(1748641,7,[1,7]),(481034895361,6,[]),(38741562529,2,[]),(9211,7,[5]),(41198649721,7,[1]),(633334921,7,[1]),(261438842689,7,[]),(30064711903,10,[]),(4693,3,[]),(39331,1,[]),(63963007,8,[1,5])]
+              else
+                if i < 178 then
+                  if i < 177 then
+                    [(3439,19,[9]),(29359897,16,[5]),(427,9,[1,9]),(182542687,6,[5])]
+                  else
+                    [(1994623,20,[7,11]),(2121127,21,[1]),(11767057,12,[1,5]),(8069827,3,[]),(115184008609,2,[]),(523261,6,[3]),(271505371,1,[]),(23881321,4,[])]
+                else
+                  if i < 179 then
+                    [(24605959,8,[]),(67876351,7,[5]),(2490349,2,[]),(294601,1,[]),(874411,1,[])]
+                  else
+                    [(18834857953,5,[]),(11940751,7,[]),(44857,2,[]),(1797035683,2,[]),(219553,2,[]),(27054967,6,[])]
+            else
+              if i < 184 then
+                if i < 182 then
+                  if i < 181 then
+                    [(79167337,10,[]),(109867,14,[]),(54118039,5,[1,3]),(2852293,2,[]),(2513548567,1,[])]
+                  else
+                    [(181,34,[3,5,7,9,11,17,23,31]),(4699,32,[1,3,15]),(226439329,1,[]),(11681049727,11,[5,9]),(4224511,6,[5])]
+                else
+                  if i < 183 then
+                    [(295609,4,[]),(38884793929,4,[]),(29359903,7,[]),(433,7,[3]),(20367379369,4,[])]
+                  else
+                    [(4816873,17,[]),(1834993,15,[]),(2227695463,9,[]),(82365797269,1,[])]
+              else
+                if i < 186 then
+                  if i < 185 then
+                    [(216449281,6,[1,3,5]),(20366205193,5,[]),(1262961151,10,[3]),(13854592513,1,[]),(192984185731,2,[]),(6777937,2,[]),(4453742929,1,[])]
+                  else
+                    [(5636641,19,[1]),(1033114177,11,[5]),(116518903,10,[]),(440941,9,[3,9]),(1254194977,2,[]),(40424584807,1,[1])]
+                else
+                  if i < 187 then
+                    [(2147483647,26,[]),(306181783,5,[]),(2545792033,5,[]),(17225563,3,[3]),(265780321,9,[]),(556721449,4,[]),(6811573,7,[3,7]),(5189611,4,[]),(31561,4,[]),(1065315721,2,[1]),(72223,6,[])]
+                  else
+                    [(23548755931,7,[]),(4860673921,4,[]),(6073351807,9,[9])]
+      else
+        if i < 219 then
+          if i < 203 then
+            if i < 195 then
+              if i < 191 then
+                if i < 189 then
+                  [(322723,12,[]),(65011447,18,[5,9]),(5700649,5,[3]),(154051,3,[1]),(289591,2,[]),(126943,6,[]),(3489841,6,[])]
+                else
+                  if i < 190 then
+                    [(255353533,9,[]),(56251297,4,[]),(2083489,2,[]),(223816387,2,[])]
+                  else
+                    [(253951,19,[1,5,7,17]),(16836517,21,[21]),(648523,6,[]),(379518967,17,[]),(574729,7,[1]),(460783780393,6,[]),(307509327703,6,[]),(1224734359,1,[]),(66977281,1,[])]
+              else
+                if i < 193 then
+                  if i < 192 then
+                    [(47077249,12,[]),(13415137,2,[]),(8059801,7,[]),(591658897,4,[]),(2224167927493,4,[]),(4099432591,1,[]),(365016439,1,[])]
+                  else
+                    [(64503427,16,[1,13]),(1447,25,[]),(37591,13,[1,7,13]),(607576063,13,[3]),(4597759,8,[1,7]),(1433365561,7,[1]),(57968893,11,[7]),(128958721,2,[1]),(124939,2,[])]
+                else
+                  if i < 194 then
+                    [(57598458121,8,[]),(46879,4,[]),(9861071329,5,[]),(41306761,2,[1]),(515124481,1,[]),(870623311,1,[])]
+                  else
+                    [(1951,19,[3,7,11,17]),(55833889,19,[7,9]),(138531361,3,[]),(5883282817,4,[]),(1155547,3,[]),(70705635703,9,[3])]
+            else
+              if i < 199 then
+                if i < 197 then
+                  if i < 196 then
+                    [(636452863,12,[]),(149791,13,[7]),(28796002303,7,[]),(8227,2,[1]),(183859201,6,[1]),(139185217,6,[])]
+                  else
+                    [(1178641,15,[3,7]),(8658943,9,[7]),(252451,3,[1]),(45887263,16,[3]),(134688553,1,[])]
+                else
+                  if i < 198 then
+                    [(9458881,6,[]),(306151423,8,[]),(2067433,9,[3]),(3276751,6,[]),(1735163197,5,[1,5]),(529703569,2,[]),(651756139201,1,[]),(15272749530889,1,[])]
+                  else
+                    [(18019,12,[1]),(1241504179,11,[]),(176149,5,[]),(34288894087,2,[])]
+              else
+                if i < 201 then
+                  if i < 200 then
+                    [(524287,27,[1,5]),(16646017,18,[1,9]),(3640201,11,[11]),(4024231,6,[1]),(73993,1,[]),(3709276696003,1,[]),(5598026593,1,[])]
+                  else
+                    [(27559,11,[1,3]),(1957,8,[]),(64699717,2,[1]),(340807,2,[1]),(9673237179493,1,[]),(2366631259,3,[1])]
+                else
+                  if i < 202 then
+                    [(703,7,[3,7]),(3491611,2,[]),(116916001,3,[])]
+                  else
+                    [(1202743,25,[3]),(11524290961,4,[]),(3967,11,[1,5,9]),(58701823,9,[7]),(17821563697,3,[])]
+          else
+            if i < 211 then
+              if i < 207 then
+                if i < 205 then
+                  if i < 204 then
+                    [(40363,7,[]),(44881,5,[]),(349876633,8,[]),(2093041,6,[])]
+                  else
+                    [(23230224649,22,[]),(1691191,7,[1]),(269384197,16,[13]),(11769343,6,[]),(39109,1,[]),(37603,1,[])]
+                else
+                  if i < 206 then
+                    [(134239,15,[3,7]),(7019671,8,[1]),(543871,11,[1,3,11]),(9721142857,3,[]),(213334141,1,[]),(8522758417,6,[])]
+                  else
+                    [(23047,5,[1]),(528476241991,2,[]),(1963,5,[]),(28120489,1,[]),(179671,6,[]),(8675637174487,2,[]),(1191703,6,[])]
+              else
+                if i < 209 then
+                  if i < 208 then
+                    [(9875551,9,[3]),(44383,26,[3,15,23]),(466091143,6,[]),(2405791,12,[1,9]),(10244473843,5,[]),(154321,8,[1]),(15769,2,[]),(255850531,1,[]),(2175373,10,[])]
+                  else
+                    [(1032056737,7,[1]),(19705607353,9,[]),(8491,7,[1,3]),(314209,3,[]),(874441,1,[1])]
+                else
+                  if i < 210 then
+                    [(1213,15,[]),(28321,15,[]),(65971,16,[1,7,9,15]),(44887,12,[]),(1052401,11,[3,7,9,11]),(158334523,5,[]),(327660127,8,[]),(48755627737,8,[]),(3471037,1,[1]),(5027096983,1,[]),(716334631,4,[]),(7371776584033,1,[])]
+                  else
+                    [(94150561,13,[1]),(24487519,7,[5])]
+            else
+              if i < 215 then
+                if i < 213 then
+                  if i < 212 then
+                    [(370687,25,[1,9,13,25]),(63463,25,[]),(105631,9,[]),(20366433379,2,[]),(5027239,3,[]),(66213007,3,[1]),(4231729189,5,[]),(44687289721,1,[]),(57189830641,6,[]),(6522697,1,[])]
+                  else
+                    [(33938173,13,[]),(14110177,2,[]),(19595507713,2,[]),(3774771934702729,5,[3]),(4336237,1,[])]
+                else
+                  if i < 214 then
+                    [(68718821377,9,[9]),(14914915687,4,[]),(556737289,16,[1,3,5,7]),(42883,1,[])]
+                  else
+                    [(66120391,6,[]),(888546991,5,[]),(7055071,9,[7,9])]
+              else
+                if i < 217 then
+                  if i < 216 then
+                    [(602113,13,[7]),(16279,27,[9,21]),(1995163,3,[3]),(34120009507,6,[]),(16776553,1,[]),(660934921,1,[])]
+                  else
+                    [(4576699,9,[5]),(2820703,11,[3]),(31591,3,[3]),(108397,1,[])]
+                else
+                  if i < 218 then
+                    [(532672417,8,[]),(217,18,[1,9]),(7747,5,[1]),(2174881,7,[7]),(9253,3,[]),(47354881,2,[])]
+                  else
+                    [(18541,15,[7,9,13,15])]
+        else
+          if i < 235 then
+            if i < 227 then
+              if i < 223 then
+                if i < 221 then
+                  if i < 220 then
+                    [(133168771,11,[11]),(18793,16,[3]),(8251,16,[5,9,15]),(68182084489,6,[]),(432943,2,[]),(1755211,3,[])]
+                  else
+                    [(1082281,7,[]),(1744921,16,[1]),(38272951,5,[5]),(120224580361,4,[]),(1215159241,1,[]),(8321304577,4,[]),(192826786177,4,[]),(535764991,6,[]),(32024557,1,[])]
+                else
+                  if i < 222 then
+                    [(180070633,5,[]),(4237,6,[]),(499711,14,[7]),(13993471,13,[13]),(22565623,10,[3]),(1233108001,6,[1,3,5]),(1811514409,2,[])]
+                  else
+                    [(28984447,10,[1,9]),(409603,5,[]),(2594809,4,[3]),(429497617,2,[]),(31597,1,[]),(266286886903,6,[3])]
+              else
+                if i < 225 then
+                  if i < 224 then
+                    [(223,33,[3,19]),(27331,22,[9,21]),(32505727,10,[]),(2580001,15,[3,5]),(1799948833,9,[3]),(7022294491,8,[3]),(54418027,2,[])]
+                  else
+                    [(189759487,13,[]),(589321,9,[1,9]),(539623,2,[]),(43609717,5,[]),(45130777,2,[]),(3527527,6,[]),(365074453,6,[])]
+                else
+                  if i < 226 then
+                    [(1297393,9,[3]),(10112563321,4,[]),(4160741383,7,[]),(554095777,7,[]),(353131,4,[3]),(40132828471,1,[]),(393135455941,6,[]),(262363444411,7,[7]),(7419985921,8,[])]
+                  else
+                    [(89833,15,[15]),(16660351,9,[]),(154591,6,[3]),(14399497993,1,[])]
+            else
+              if i < 231 then
+                if i < 229 then
+                  if i < 228 then
+                    [(8062849,14,[3,9]),(7074913,11,[3,7,11]),(5189401,7,[]),(156764809219,5,[]),(4977258809599,7,[]),(3436625461,1,[])]
+                  else
+                    [(134692099,13,[1,7]),(1007491,6,[]),(24073,2,[]),(4811647,8,[]),(7995331,5,[5]),(1399867639,1,[]),(536797111,6,[5])]
+                else
+                  if i < 230 then
+                    [(455041,26,[3,9,21]),(9152191,7,[3,5,7]),(3995647,6,[])]
+                  else
+                    [(11023,17,[7,11,15]),(289633,15,[]),(264031,11,[]),(877789147,2,[]),(6072126217,2,[]),(8521148022883,1,[]),(77287,1,[1]),(250477,1,[1])]
+              else
+                if i < 233 then
+                  if i < 232 then
+                    [(1417879,12,[11]),(11682390619,7,[]),(871843711,2,[]),(118720072567,5,[]),(2115855433,1,[])]
+                  else
+                    [(574771,6,[]),(16969087,17,[1,9]),(2820217,5,[5]),(2029567,6,[5]),(8522760703,6,[]),(1493431,1,[])]
+                else
+                  if i < 234 then
+                    [(62983,21,[]),(4249,28,[7,11,13,15]),(5704459,11,[3,5,7]),(249727,12,[9]),(585735841,2,[1])]
+                  else
+                    [(37633,25,[]),(1224596353,4,[]),(367718497,3,[]),(31609,1,[]),(19593019321,8,[])]
+          else
+            if i < 243 then
+              if i < 239 then
+                if i < 237 then
+                  if i < 236 then
+                    [(9271,21,[1,3,15]),(63487,22,[]),(13962361,16,[15]),(27060043,17,[]),(7634306129503,2,[]),(55973737,1,[])]
+                  else
+                    [(487,27,[5]),(33554167,19,[5]),(2199370417,5,[1])]
+                else
+                  if i < 238 then
+                    [(18986881,14,[3]),(34631209,14,[]),(15799,4,[]),(1188973,9,[]),(18811,2,[]),(599855243263,6,[])]
+                  else
+                    [(67108351,15,[3,15]),(2942209,20,[5]),(991,25,[3,11]),(11533,19,[]),(182537227,7,[1,5]),(33291121,5,[5]),(225762439,2,[1]),(65749,2,[1]),(150866047,6,[5])]
+              else
+                if i < 241 then
+                  if i < 240 then
+                    [(44917,18,[1]),(2389759,2,[1]),(4302379,1,[])]
+                  else
+                    [(138542953,5,[]),(14328677353,3,[]),(9864961123,2,[]),(59659324039,1,[])]
+                else
+                  if i < 242 then
+                    [(1864368001,2,[1]),(2840557,2,[]),(2199002152993,5,[]),(192820348801,1,[]),(78553,6,[3]),(13045213,2,[])]
+                  else
+                    [(2080366303,10,[7]),(871854013,8,[]),(7200165409,6,[]),(460732521727,2,[]),(238572535681,1,[])]
+            else
+              if i < 247 then
+                if i < 245 then
+                  if i < 244 then
+                    [(18817,11,[1,5]),(33877,8,[]),(9796509661,8,[1]),(45198817,4,[]),(6219828937,2,[])]
+                  else
+                    [(66571993057,3,[]),(2006989,2,[]),(16259773,5,[]),(19864184671,6,[]),(2545937671,6,[]),(117440383,6,[]),(158025577,1,[])]
+                else
+                  if i < 246 then
+                    [(150343,26,[3]),(13424227,12,[9]),(1878523903,10,[]),(1046413,9,[]),(31369,1,[]),(602143,6,[])]
+                  else
+                    [(4513,8,[]),(224403031,7,[]),(3480361,1,[])]
+              else
+                if i < 249 then
+                  if i < 248 then
+                    [(247,8,[]),(450756589,4,[])]
+                  else
+                    [(11041,14,[3]),(324289,11,[5,7]),(759163051,7,[]),(931923841,4,[]),(266286399487,11,[1,5]),(1113848641,6,[1,3])]
+                else
+                  if i < 250 then
+                    [(2257,17,[1,5]),(1291393,7,[7]),(155188027,6,[]),(7337983,11,[]),(2529479857,7,[]),(348877699,4,[]),(681463,1,[])]
+                  else
+                    [(79004257,11,[]),(22982563,11,[3]),(556924321,14,[1]),(699941611,4,[]),(593229463,2,[])]
+  refine ⟨hint,rowsAt,?_⟩
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
   let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
   let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
   let screen (q : ℕ) : Bool :=
@@ -2411,12 +3007,22 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
   let subProducts (L : List ℕ) : List ℕ :=
     L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
   let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
-  let row (N t : ℕ) : List Hit :=
+  let rawRow (N t : ℕ) : List Hit :=
     if 64*N+1 < 2*t then [] else
       (List.range 7).filterMap fun j =>
         let b := start N t+j
         let q := 2^b*t-1
         if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
   let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
   let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
   let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
@@ -2454,20 +3060,872 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       | .inl _ => true
       | .inr (.inl v) => recurse v
       | .inr (.inr (_,v,w)) => recurse v && recurse w) k
-  let initial : St := (6,[19,19,181],19)
-  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
-  let roots (R : Finset ℕ) : Finset ℕ := R.filter fun q => ∀ r ∈ R, ¬ r ∣ q+1
-  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
-  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
-  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
-    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
-  let initialKnown : Finset ℕ := {3,5,8191,16381}
-  let core : ℕ := 19^2*181^2
-  let coreSum : ℕ := (1+19^2)*(1+181^2)
-  let Balance (a : ℕ) (S : Finset ℕ) : Prop :=
-    (2^a+1)*coreSum*(∏ p ∈ S,(p+1)) = 2^(a+1)*core*(∏ p ∈ S,p)
-  have checked_initial : accepted 41 initial = true := fixedCoreChunk
+  change (∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+        v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) ∧ accepted 41 (6,[19,19,181],19) = true
+  constructor
+  · exact checkedRowCatalog
+  ·
+    have joined {s v w : St} {k : ℕ} (h : Hit)
+        (hl : accepted k v = true) (hr : accepted k w = true)
+        (he : step s = .inr (.inr (h,v,w))) : accepted (k+1) s = true := by
+      change (match step s with
+        | .inl _ => true
+        | .inr (.inl v') => accepted k v'
+        | .inr (.inr (_,v',w')) => accepted k v' && accepted k w') = true
+      simp [he,hl,hr]
+    have c0 : accepted 40 (8,[19,19,181],19) = true := by decide +kernel
 
+    have c1 : accepted 38 (32,[19,19,181,7],22) = true := by decide +kernel
+
+    have c2 : accepted 37 (38,[19,19,181,7,31],27) = true := by decide +kernel
+
+    have c3 : accepted 35 (74,[19,181,7,31,37],28) = true := by decide +kernel
+
+    have c4 : accepted 34 (128,[19,181,7,31,73],29) = true := by decide +kernel
+
+    have c5 : accepted 32 (224,[19,181,7,31,73,127],36) = true := by decide +kernel
+
+    have c6 : accepted 30 (992,[19,181,31,73,127,223],41) = true := by decide +kernel
+
+    have c7 : accepted 29 (1448,[19,181,73,127,223,991],46) = true := by decide +kernel
+
+    have c8 : accepted 28 (1784,[19,73,127,223,991,1447],49) = true := by decide +kernel
+
+    have c9 : accepted 27 (37658,[19,73,127,991,1447,1783],52) = true := by decide +kernel
+
+    have c10 : accepted 27 (37658,[73,127,1447,1783,37657],53) = true := by decide +kernel
+
+    have c11 : accepted 28 (1784,[19,73,127,991,1447,1783],52) = true :=
+      joined (37657,18829,1) c9 c10 (by decide +kernel)
+
+    have c12 : accepted 29 (1448,[19,73,127,223,991,1447],49) = true :=
+      joined (1783,223,3) c8 c11 (by decide +kernel)
+
+    have c13 : accepted 30 (992,[19,181,73,127,223,991],46) = true :=
+      joined (1447,181,3) c7 c12 (by decide +kernel)
+
+    have c14 : accepted 31 (608,[19,181,31,73,127,223],41) = true :=
+      joined (991,31,5) c6 c13 (by decide +kernel)
+
+    have c15 : accepted 29 (3968,[181,31,73,127,223,607],46) = true := by decide +kernel
+
+    have c16 : accepted 28 (5792,[181,73,127,223,607,3967],53) = true := by decide +kernel
+
+    have c17 : accepted 27 (7934,[73,127,223,607,3967,5791],58) = true := by decide +kernel
+
+    have c18 : accepted 25 (19424,[73,127,223,607,5791,7933],59) = true := by decide +kernel
+
+    have c19 : accepted 24 (46328,[73,127,223,5791,7933,19423],64) = true := by decide +kernel
+
+    have c20 : accepted 24 (46328,[73,127,223,7933,19423,46327],67) = true := by decide +kernel
+
+    have c21 : accepted 25 (19424,[73,127,223,5791,7933,19423],64) = true :=
+      joined (46327,5791,3) c19 c20 (by decide +kernel)
+
+    have c22 : accepted 26 (18542,[73,127,223,607,5791,7933],59) = true :=
+      joined (19423,607,5) c18 c21 (by decide +kernel)
+
+    have c23 : accepted 26 (18542,[223,607,5791,7933,18541],60) = true := by decide +kernel
+
+    have c24 : accepted 27 (7934,[73,127,223,607,5791,7933],59) = true :=
+      joined (18541,9271,1) c22 c23 (by decide +kernel)
+
+    have c25 : accepted 28 (5792,[73,127,223,607,3967,5791],58) = true :=
+      joined (7933,3967,1) c17 c24 (by decide +kernel)
+
+    have c26 : accepted 29 (3968,[181,73,127,223,607,3967],53) = true :=
+      joined (5791,181,5) c16 c25 (by decide +kernel)
+
+    have c27 : accepted 30 (1784,[181,31,73,127,223,607],46) = true :=
+      joined (3967,31,7) c15 c26 (by decide +kernel)
+
+    have c28 : accepted 27 (23168,[181,31,73,127,607,1783],49) = true := by decide +kernel
+
+    have c29 : accepted 26 (37634,[31,73,127,607,1783,23167],56) = true := by decide +kernel
+
+    have c30 : accepted 24 (131072,[73,127,1783,23167,37633],57) = true := by decide +kernel
+
+    have c31 : accepted 22 (228224,[73,127,1783,23167,37633,131071],74) = true := by decide +kernel
+
+    have c32 : accepted 22 (228224,[73,127,23167,37633,131071,228223],81) = true := by decide +kernel
+
+    have c33 : accepted 23 (149504,[73,127,1783,23167,37633,131071],74) = true :=
+      joined (228223,1783,7) c31 c32 (by decide +kernel)
+
+    have c34 : accepted 23 (149504,[127,1783,23167,37633,131071,149503],85) = true := by decide +kernel
+
+    have c35 : accepted 24 (131072,[73,127,1783,23167,37633,131071],74) = true :=
+      joined (149503,73,11) c33 c34 (by decide +kernel)
+
+    have c36 : accepted 25 (74168,[73,127,1783,23167,37633],57) = true :=
+      joined (131071,1,17) c30 c35 (by decide +kernel)
+
+    have c37 : accepted 25 (74168,[1783,23167,37633,74167],60) = true := by decide +kernel
+
+    have c38 : accepted 26 (37634,[73,127,1783,23167,37633],57) = true :=
+      joined (74167,9271,3) c36 c37 (by decide +kernel)
+
+    have c39 : accepted 27 (23168,[31,73,127,607,1783,23167],56) = true :=
+      joined (37633,18817,1) c29 c38 (by decide +kernel)
+
+    have c40 : accepted 28 (19424,[181,31,73,127,607,1783],49) = true :=
+      joined (23167,181,7) c28 c39 (by decide +kernel)
+
+    have c41 : accepted 23 (131072,[181,31,73,127,1783,19423],54) = true := by decide +kernel
+
+    have c42 : accepted 22 (149504,[181,31,73,127,1783,19423,131071],71) = true := by decide +kernel
+
+    have c43 : accepted 21 (155384,[181,31,127,1783,19423,131071,149503],82) = true := by decide +kernel
+
+    have c44 : accepted 20 (228224,[181,31,127,1783,131071,149503,155383],85) = true := by decide +kernel
+
+    have c45 : accepted 19 (253952,[181,31,127,131071,149503,155383,228223],92) = true := by decide +kernel
+
+    have c46 : accepted 18 (370688,[181,127,131071,149503,155383,228223,253951],105) = true := by decide +kernel
+
+    have c47 : accepted 16 (524288,[127,131071,149503,155383,228223,253951,370687],116) = true := by decide +kernel
+
+    have c48 : accepted 14 (8126432,[127,131071,149503,155383,228223,253951,370687,524287],135) = true := by decide +kernel
+
+    have c49 : accepted 13 (16252862,[127,131071,149503,155383,228223,370687,524287,8126431],140) = true := by decide +kernel
+
+    have c50 : accepted 13 (16252862,[127,131071,149503,155383,228223,370687,524287,16252861],141) = true := by decide +kernel
+
+    have c51 : accepted 14 (8126432,[127,131071,149503,155383,228223,370687,524287,8126431],140) = true :=
+      joined (16252861,8126431,1) c49 c50 (by decide +kernel)
+
+    have c52 : accepted 15 (4194272,[127,131071,149503,155383,228223,253951,370687,524287],135) = true :=
+      joined (8126431,253951,5) c48 c51 (by decide +kernel)
+
+    have c53 : accepted 15 (4194272,[127,149503,155383,228223,253951,370687,524287,4194271],140) = true := by decide +kernel
+
+    have c54 : accepted 16 (524288,[127,131071,149503,155383,228223,253951,370687,524287],135) = true :=
+      joined (4194271,131071,5) c52 c53 (by decide +kernel)
+
+    have c55 : accepted 17 (507902,[127,131071,149503,155383,228223,253951,370687],116) = true :=
+      joined (524287,1,19) c47 c54 (by decide +kernel)
+
+    have c56 : accepted 17 (507902,[127,131071,149503,155383,228223,370687,507901],117) = true := by decide +kernel
+
+    have c57 : accepted 18 (370688,[127,131071,149503,155383,228223,253951,370687],116) = true :=
+      joined (507901,253951,1) c55 c56 (by decide +kernel)
+
+    have c58 : accepted 19 (253952,[181,127,131071,149503,155383,228223,253951],105) = true :=
+      joined (370687,181,11) c46 c57 (by decide +kernel)
+
+    have c59 : accepted 20 (228224,[181,31,127,131071,149503,155383,228223],92) = true :=
+      joined (253951,31,13) c45 c58 (by decide +kernel)
+
+    have c60 : accepted 21 (155384,[181,31,127,1783,131071,149503,155383],85) = true :=
+      joined (228223,1783,7) c44 c59 (by decide +kernel)
+
+    have c61 : accepted 22 (149504,[181,31,127,1783,19423,131071,149503],82) = true :=
+      joined (155383,19423,3) c43 c60 (by decide +kernel)
+
+    have c62 : accepted 23 (131072,[181,31,73,127,1783,19423,131071],71) = true :=
+      joined (149503,73,11) c42 c61 (by decide +kernel)
+
+    have c63 : accepted 24 (92672,[181,31,73,127,1783,19423],54) = true :=
+      joined (131071,1,17) c41 c62 (by decide +kernel)
+
+    have c64 : accepted 23 (131072,[31,73,127,1783,19423,92671],63) = true := by decide +kernel
+
+    have c65 : accepted 21 (155384,[31,73,127,1783,19423,92671,131071],80) = true := by decide +kernel
+
+    have c66 : accepted 19 (253952,[31,73,127,1783,92671,131071,155383],83) = true := by decide +kernel
+
+    have c67 : accepted 19 (253952,[73,127,1783,92671,131071,155383,253951],96) = true := by decide +kernel
+
+    have c68 : accepted 20 (228224,[31,73,127,1783,92671,131071,155383],83) = true :=
+      joined (253951,31,13) c66 c67 (by decide +kernel)
+
+    have c69 : accepted 19 (253952,[31,73,127,92671,131071,155383,228223],90) = true := by decide +kernel
+
+    have c70 : accepted 19 (253952,[73,127,92671,131071,155383,228223,253951],103) = true := by decide +kernel
+
+    have c71 : accepted 20 (228224,[31,73,127,92671,131071,155383,228223],90) = true :=
+      joined (253951,31,13) c69 c70 (by decide +kernel)
+
+    have c72 : accepted 21 (155384,[31,73,127,1783,92671,131071,155383],83) = true :=
+      joined (228223,1783,7) c68 c71 (by decide +kernel)
+
+    have c73 : accepted 22 (149504,[31,73,127,1783,19423,92671,131071],80) = true :=
+      joined (155383,19423,3) c65 c72 (by decide +kernel)
+
+    have c74 : accepted 20 (228224,[31,127,1783,19423,92671,131071,149503],91) = true := by decide +kernel
+
+    have c75 : accepted 19 (253952,[31,127,19423,92671,131071,149503,228223],98) = true := by decide +kernel
+
+    have c76 : accepted 18 (2965472,[127,19423,92671,131071,149503,228223,253951],111) = true := by decide +kernel
+
+    have c77 : accepted 18 (2965472,[127,19423,131071,149503,228223,253951,2965471],116) = true := by decide +kernel
+
+    have c78 : accepted 19 (253952,[127,19423,92671,131071,149503,228223,253951],111) = true :=
+      joined (2965471,92671,5) c76 c77 (by decide +kernel)
+
+    have c79 : accepted 20 (228224,[31,127,19423,92671,131071,149503,228223],98) = true :=
+      joined (253951,31,13) c75 c78 (by decide +kernel)
+
+    have c80 : accepted 21 (155384,[31,127,1783,19423,92671,131071,149503],91) = true :=
+      joined (228223,1783,7) c74 c79 (by decide +kernel)
+
+    have c81 : accepted 20 (524288,[31,127,1783,92671,131071,149503,155383],94) = true := by decide +kernel
+
+    have c82 : accepted 19 (2965472,[31,127,1783,92671,131071,149503,155383,524287],113) = true := by decide +kernel
+
+    have c83 : accepted 19 (2965472,[31,127,1783,131071,149503,155383,524287,2965471],118) = true := by decide +kernel
+
+    have c84 : accepted 20 (524288,[31,127,1783,92671,131071,149503,155383,524287],113) = true :=
+      joined (2965471,92671,5) c82 c83 (by decide +kernel)
+
+    have c85 : accepted 21 (155384,[31,127,1783,92671,131071,149503,155383],94) = true :=
+      joined (524287,1,19) c81 c84 (by decide +kernel)
+
+    have c86 : accepted 22 (149504,[31,127,1783,19423,92671,131071,149503],91) = true :=
+      joined (155383,19423,3) c80 c85 (by decide +kernel)
+
+    have c87 : accepted 23 (131072,[31,73,127,1783,19423,92671,131071],80) = true :=
+      joined (149503,73,11) c73 c86 (by decide +kernel)
+
+    have c88 : accepted 24 (92672,[31,73,127,1783,19423,92671],63) = true :=
+      joined (131071,1,17) c64 c87 (by decide +kernel)
+
+    have c89 : accepted 25 (74168,[181,31,73,127,1783,19423],54) = true :=
+      joined (92671,181,9) c63 c88 (by decide +kernel)
+
+    have c90 : accepted 23 (131072,[181,31,1783,19423,74167],57) = true := by decide +kernel
+
+    have c91 : accepted 22 (155384,[181,31,1783,19423,74167,131071],74) = true := by decide +kernel
+
+    have c92 : accepted 21 (228224,[181,31,1783,74167,131071,155383],77) = true := by decide +kernel
+
+    have c93 : accepted 20 (524288,[181,31,74167,131071,155383,228223],84) = true := by decide +kernel
+
+    have c94 : accepted 19 (16777184,[181,31,74167,131071,155383,228223,524287],103) = true := by decide +kernel
+
+    have c95 : accepted 19 (16777184,[181,31,74167,131071,155383,228223,16777183],108) = true := by decide +kernel
+
+    have c96 : accepted 20 (524288,[181,31,74167,131071,155383,228223,524287],103) = true :=
+      joined (16777183,524287,5) c94 c95 (by decide +kernel)
+
+    have c97 : accepted 21 (228224,[181,31,74167,131071,155383,228223],84) = true :=
+      joined (524287,1,19) c93 c96 (by decide +kernel)
+
+    have c98 : accepted 22 (155384,[181,31,1783,74167,131071,155383],77) = true :=
+      joined (228223,1783,7) c92 c97 (by decide +kernel)
+
+    have c99 : accepted 23 (131072,[181,31,1783,19423,74167,131071],74) = true :=
+      joined (155383,19423,3) c91 c98 (by decide +kernel)
+
+    have c100 : accepted 24 (92672,[181,31,1783,19423,74167],57) = true :=
+      joined (131071,1,17) c90 c99 (by decide +kernel)
+
+    have c101 : accepted 24 (92672,[31,1783,19423,74167,92671],66) = true := by decide +kernel
+
+    have c102 : accepted 25 (74168,[181,31,1783,19423,74167],57) = true :=
+      joined (92671,181,9) c100 c101 (by decide +kernel)
+
+    have c103 : accepted 26 (63488,[181,31,73,127,1783,19423],54) = true :=
+      joined (74167,9271,3) c89 c102 (by decide +kernel)
+
+    have c104 : accepted 23 (131072,[181,73,127,1783,19423,63487],65) = true := by decide +kernel
+
+    have c105 : accepted 21 (155384,[181,73,127,1783,19423,63487,131071],82) = true := by decide +kernel
+
+    have c106 : accepted 21 (155384,[181,73,127,1783,63487,131071,155383],85) = true := by decide +kernel
+
+    have c107 : accepted 22 (149504,[181,73,127,1783,19423,63487,131071],82) = true :=
+      joined (155383,19423,3) c105 c106 (by decide +kernel)
+
+    have c108 : accepted 22 (149504,[181,127,1783,19423,63487,131071,149503],93) = true := by decide +kernel
+
+    have c109 : accepted 23 (131072,[181,73,127,1783,19423,63487,131071],82) = true :=
+      joined (149503,73,11) c107 c108 (by decide +kernel)
+
+    have c110 : accepted 24 (92672,[181,73,127,1783,19423,63487],65) = true :=
+      joined (131071,1,17) c104 c109 (by decide +kernel)
+
+    have c111 : accepted 24 (92672,[73,127,1783,19423,63487,92671],74) = true := by decide +kernel
+
+    have c112 : accepted 25 (74168,[181,73,127,1783,19423,63487],65) = true :=
+      joined (92671,181,9) c110 c111 (by decide +kernel)
+
+    have c113 : accepted 25 (74168,[181,1783,19423,63487,74167],68) = true := by decide +kernel
+
+    have c114 : accepted 26 (63488,[181,73,127,1783,19423,63487],65) = true :=
+      joined (74167,9271,3) c112 c113 (by decide +kernel)
+
+    have c115 : accepted 27 (44888,[181,31,73,127,1783,19423],54) = true :=
+      joined (63487,31,11) c103 c114 (by decide +kernel)
+
+    have c116 : accepted 27 (44888,[73,127,1783,19423,44887],57) = true := by decide +kernel
+
+    have c117 : accepted 28 (19424,[181,31,73,127,1783,19423],54) = true :=
+      joined (44887,5611,3) c115 c116 (by decide +kernel)
+
+    have c118 : accepted 29 (18542,[181,31,73,127,607,1783],49) = true :=
+      joined (19423,607,5) c40 c117 (by decide +kernel)
+
+    have c119 : accepted 25 (92672,[181,31,607,1783,18541],50) = true := by decide +kernel
+
+    have c120 : accepted 24 (131072,[31,607,1783,18541,92671],59) = true := by decide +kernel
+
+    have c121 : accepted 23 (228224,[31,607,1783,18541,92671,131071],76) = true := by decide +kernel
+
+    have c122 : accepted 23 (228224,[31,607,18541,92671,131071,228223],83) = true := by decide +kernel
+
+    have c123 : accepted 24 (131072,[31,607,1783,18541,92671,131071],76) = true :=
+      joined (228223,1783,7) c121 c122 (by decide +kernel)
+
+    have c124 : accepted 25 (92672,[31,607,1783,18541,92671],59) = true :=
+      joined (131071,1,17) c120 c123 (by decide +kernel)
+
+    have c125 : accepted 26 (63488,[181,31,607,1783,18541],50) = true :=
+      joined (92671,181,9) c119 c124 (by decide +kernel)
+
+    have c126 : accepted 26 (63488,[181,607,1783,18541,63487],61) = true := by decide +kernel
+
+    have c127 : accepted 27 (44888,[181,31,607,1783,18541],50) = true :=
+      joined (63487,31,11) c125 c126 (by decide +kernel)
+
+    have c128 : accepted 27 (44888,[607,1783,18541,44887],53) = true := by decide +kernel
+
+    have c129 : accepted 28 (37634,[181,31,607,1783,18541],50) = true :=
+      joined (44887,5611,3) c127 c128 (by decide +kernel)
+
+    have c130 : accepted 28 (37634,[181,1783,18541,37633],51) = true := by decide +kernel
+
+    have c131 : accepted 29 (18542,[181,31,607,1783,18541],50) = true :=
+      joined (37633,18817,1) c129 c130 (by decide +kernel)
+
+    have c132 : accepted 30 (1784,[181,31,73,127,607,1783],49) = true :=
+      joined (18541,9271,1) c118 c131 (by decide +kernel)
+
+    have c133 : accepted 31 (608,[181,31,73,127,223,607],46) = true :=
+      joined (1783,223,3) c27 c132 (by decide +kernel)
+
+    have c134 : accepted 32 (224,[19,181,31,73,127,223],41) = true :=
+      joined (607,19,5) c14 c133 (by decide +kernel)
+
+    have c135 : accepted 33 (152,[19,181,7,31,73,127],36) = true :=
+      joined (223,7,5) c5 c134 (by decide +kernel)
+
+    have c136 : accepted 31 (9344,[181,7,31,73,127,151],39) = true := by decide +kernel
+
+    have c137 : accepted 29 (28448,[181,7,31,127,151,9343],46) = true := by decide +kernel
+
+    have c138 : accepted 26 (63488,[181,31,151,9343,28447],51) = true := by decide +kernel
+
+    have c139 : accepted 26 (63488,[181,151,9343,28447,63487],62) = true := by decide +kernel
+
+    have c140 : accepted 27 (56894,[181,31,151,9343,28447],51) = true :=
+      joined (63487,31,11) c138 c139 (by decide +kernel)
+
+    have c141 : accepted 26 (253952,[181,31,151,9343,56893],52) = true := by decide +kernel
+
+    have c142 : accepted 26 (253952,[181,151,9343,56893,253951],65) = true := by decide +kernel
+
+    have c143 : accepted 27 (56894,[181,31,151,9343,56893],52) = true :=
+      joined (253951,31,13) c141 c142 (by decide +kernel)
+
+    have c144 : accepted 28 (44888,[181,31,151,9343,28447],51) = true :=
+      joined (56893,28447,1) c140 c143 (by decide +kernel)
+
+    have c145 : accepted 28 (44888,[151,9343,28447,44887],54) = true := by decide +kernel
+
+    have c146 : accepted 29 (28448,[181,31,151,9343,28447],51) = true :=
+      joined (44887,5611,3) c144 c145 (by decide +kernel)
+
+    have c147 : accepted 30 (23168,[181,7,31,127,151,9343],46) = true :=
+      joined (28447,889,5) c137 c146 (by decide +kernel)
+
+    have c148 : accepted 28 (131072,[7,31,127,151,9343,23167],53) = true := by decide +kernel
+
+    have c149 : accepted 25 (253952,[7,31,127,151,9343,23167,131071],70) = true := by decide +kernel
+
+    have c150 : accepted 21 (524288,[7,127,151,9343,23167,131071,253951],83) = true := by decide +kernel
+
+    have c151 : accepted 19 (917504,[7,127,151,9343,23167,131071,253951,524287],102) = true := by decide +kernel
+
+    have c152 : accepted 19 (917504,[127,151,9343,23167,131071,253951,524287,917503],119) = true := by decide +kernel
+
+    have c153 : accepted 20 (741344,[7,127,151,9343,23167,131071,253951,524287],102) = true :=
+      joined (917503,7,17) c151 c152 (by decide +kernel)
+
+    have c154 : accepted 19 (1820672,[7,127,151,9343,131071,253951,524287,741343],107) = true := by decide +kernel
+
+    have c155 : accepted 18 (8126432,[151,9343,131071,253951,524287,741343,1820671],118) = true := by decide +kernel
+
+    have c156 : accepted 15 (16252862,[151,9343,131071,524287,741343,1820671,8126431],123) = true := by decide +kernel
+
+    have c157 : accepted 15 (16252862,[151,9343,131071,524287,741343,1820671,16252861],124) = true := by decide +kernel
+
+    have c158 : accepted 16 (14565368,[151,9343,131071,524287,741343,1820671,8126431],123) = true :=
+      joined (16252861,8126431,1) c156 c157 (by decide +kernel)
+
+    have c159 : accepted 16 (14565368,[151,9343,131071,524287,741343,8126431,14565367],126) = true := by decide +kernel
+
+    have c160 : accepted 17 (11286344,[151,9343,131071,524287,741343,1820671,8126431],123) = true :=
+      joined (14565367,1820671,3) c158 c159 (by decide +kernel)
+
+    have c161 : accepted 17 (11286344,[131071,524287,741343,1820671,8126431,11286343],126) = true := by decide +kernel
+
+    have c162 : accepted 18 (8126432,[151,9343,131071,524287,741343,1820671,8126431],123) = true :=
+      joined (11286343,1410793,3) c160 c161 (by decide +kernel)
+
+    have c163 : accepted 19 (1820672,[151,9343,131071,253951,524287,741343,1820671],118) = true :=
+      joined (8126431,253951,5) c155 c162 (by decide +kernel)
+
+    have c164 : accepted 20 (741344,[7,127,151,9343,131071,253951,524287,741343],107) = true :=
+      joined (1820671,889,11) c154 c163 (by decide +kernel)
+
+    have c165 : accepted 21 (524288,[7,127,151,9343,23167,131071,253951,524287],102) = true :=
+      joined (741343,23167,5) c153 c164 (by decide +kernel)
+
+    have c166 : accepted 22 (523208,[7,127,151,9343,23167,131071,253951],83) = true :=
+      joined (524287,1,19) c150 c165 (by decide +kernel)
+
+    have c167 : accepted 22 (523208,[127,151,23167,131071,253951,523207],86) = true := by decide +kernel
+
+    have c168 : accepted 23 (507902,[7,127,151,9343,23167,131071,253951],83) = true :=
+      joined (523207,65401,3) c166 c167 (by decide +kernel)
+
+    have c169 : accepted 21 (524288,[7,127,151,9343,23167,131071,507901],84) = true := by decide +kernel
+
+    have c170 : accepted 18 (11286344,[7,127,151,9343,23167,131071,507901,524287],103) = true := by decide +kernel
+
+    have c171 : accepted 18 (11286344,[7,127,23167,131071,507901,524287,11286343],106) = true := by decide +kernel
+
+    have c172 : accepted 19 (8658944,[7,127,151,9343,23167,131071,507901,524287],103) = true :=
+      joined (11286343,1410793,3) c170 c171 (by decide +kernel)
+
+    have c173 : accepted 19 (8658944,[127,9343,23167,131071,507901,524287,8658943],116) = true := by decide +kernel
+
+    have c174 : accepted 20 (6996434,[7,127,151,9343,23167,131071,507901,524287],103) = true :=
+      joined (8658943,1057,13) c172 c173 (by decide +kernel)
+
+    have c175 : accepted 20 (6996434,[7,127,9343,131071,507901,524287,6996433],104) = true := by decide +kernel
+
+    have c176 : accepted 21 (524288,[7,127,151,9343,23167,131071,507901,524287],103) = true :=
+      joined (6996433,3498217,1) c174 c175 (by decide +kernel)
+
+    have c177 : accepted 22 (523208,[7,127,151,9343,23167,131071,507901],84) = true :=
+      joined (524287,1,19) c169 c176 (by decide +kernel)
+
+    have c178 : accepted 22 (523208,[127,151,23167,131071,507901,523207],87) = true := by decide +kernel
+
+    have c179 : accepted 23 (507902,[7,127,151,9343,23167,131071,507901],84) = true :=
+      joined (523207,65401,3) c177 c178 (by decide +kernel)
+
+    have c180 : accepted 24 (455168,[7,127,151,9343,23167,131071,253951],83) = true :=
+      joined (507901,253951,1) c168 c179 (by decide +kernel)
+
+    have c181 : accepted 23 (741344,[151,9343,23167,131071,253951,455167],92) = true := by decide +kernel
+
+    have c182 : accepted 23 (741344,[151,9343,131071,253951,455167,741343],97) = true := by decide +kernel
+
+    have c183 : accepted 24 (455168,[151,9343,23167,131071,253951,455167],92) = true :=
+      joined (741343,23167,5) c181 c182 (by decide +kernel)
+
+    have c184 : accepted 25 (253952,[7,127,151,9343,23167,131071,253951],83) = true :=
+      joined (455167,889,9) c180 c183 (by decide +kernel)
+
+    have c185 : accepted 26 (220472,[7,31,127,151,9343,23167,131071],70) = true :=
+      joined (253951,31,13) c149 c184 (by decide +kernel)
+
+    have c186 : accepted 26 (220472,[151,9343,23167,131071,220471],73) = true := by decide +kernel
+
+    have c187 : accepted 27 (149792,[7,31,127,151,9343,23167,131071],70) = true :=
+      joined (220471,27559,3) c185 c186 (by decide +kernel)
+
+    have c188 : accepted 27 (149792,[7,127,9343,23167,131071,149791],75) = true := by decide +kernel
+
+    have c189 : accepted 28 (131072,[7,31,127,151,9343,23167,131071],70) = true :=
+      joined (149791,4681,5) c187 c188 (by decide +kernel)
+
+    have c190 : accepted 29 (111104,[7,31,127,151,9343,23167],53) = true :=
+      joined (131071,1,17) c148 c189 (by decide +kernel)
+
+    have c191 : accepted 29 (111104,[127,151,9343,23167,111103],62) = true := by decide +kernel
+
+    have c192 : accepted 30 (23168,[7,31,127,151,9343,23167],53) = true :=
+      joined (111103,217,9) c190 c191 (by decide +kernel)
+
+    have c193 : accepted 31 (9344,[181,7,31,127,151,9343],46) = true :=
+      joined (23167,181,7) c147 c192 (by decide +kernel)
+
+    have c194 : accepted 32 (7874,[181,7,31,73,127,151],39) = true :=
+      joined (9343,73,7) c136 c193 (by decide +kernel)
+
+    have c195 : accepted 30 (62984,[181,7,73,151,7873],40) = true := by decide +kernel
+
+    have c196 : accepted 28 (92672,[181,7,73,151,62983],43) = true := by decide +kernel
+
+    have c197 : accepted 27 (131072,[7,73,151,62983,92671],52) = true := by decide +kernel
+
+    have c198 : accepted 27 (131072,[7,73,151,62983,92671,131071],69) = true := by decide +kernel
+
+    have c199 : accepted 28 (92672,[7,73,151,62983,92671],52) = true :=
+      joined (131071,1,17) c197 c198 (by decide +kernel)
+
+    have c200 : accepted 29 (65408,[181,7,73,151,62983],43) = true :=
+      joined (92671,181,9) c196 c199 (by decide +kernel)
+
+    have c201 : accepted 29 (65408,[181,151,62983,65407],50) = true := by decide +kernel
+
+    have c202 : accepted 30 (62984,[181,7,73,151,62983],43) = true :=
+      joined (65407,511,7) c200 c201 (by decide +kernel)
+
+    have c203 : accepted 31 (40544,[181,7,73,151,7873],40) = true :=
+      joined (62983,7873,3) c195 c202 (by decide +kernel)
+
+    have c204 : accepted 31 (40544,[73,151,7873,40543],45) = true := by decide +kernel
+
+    have c205 : accepted 32 (7874,[181,7,73,151,7873],40) = true :=
+      joined (40543,1267,5) c203 c204 (by decide +kernel)
+
+    have c206 : accepted 33 (152,[181,7,31,73,127,151],39) = true :=
+      joined (7873,3937,1) c194 c205 (by decide +kernel)
+
+    have c207 : accepted 34 (128,[19,181,7,31,73,127],36) = true :=
+      joined (151,19,3) c135 c206 (by decide +kernel)
+
+    have c208 : accepted 35 (74,[19,181,7,31,73],29) = true :=
+      joined (127,1,7) c4 c207 (by decide +kernel)
+
+    have c209 : accepted 36 (62,[19,181,7,31,37],28) = true :=
+      joined (73,37,1) c3 c208 (by decide +kernel)
+
+    have c210 : accepted 34 (152,[19,181,7,37,61],29) = true := by decide +kernel
+
+    have c211 : accepted 33 (224,[181,7,37,61,151],32) = true := by decide +kernel
+
+    have c212 : accepted 31 (1784,[181,37,61,151,223],37) = true := by decide +kernel
+
+    have c213 : accepted 29 (4832,[181,37,61,151,1783],40) = true := by decide +kernel
+
+    have c214 : accepted 28 (9662,[181,37,61,1783,4831],45) = true := by decide +kernel
+
+    have c215 : accepted 27 (131072,[181,37,61,1783,9661],46) = true := by decide +kernel
+
+    have c216 : accepted 27 (131072,[181,37,61,1783,9661,131071],63) = true := by decide +kernel
+
+    have c217 : accepted 28 (9662,[181,37,61,1783,9661],46) = true :=
+      joined (131071,1,17) c215 c216 (by decide +kernel)
+
+    have c218 : accepted 29 (4832,[181,37,61,1783,4831],45) = true :=
+      joined (9661,4831,1) c214 c217 (by decide +kernel)
+
+    have c219 : accepted 30 (4514,[181,37,61,151,1783],40) = true :=
+      joined (4831,151,5) c213 c218 (by decide +kernel)
+
+    have c220 : accepted 30 (4514,[181,151,1783,4513],41) = true := by decide +kernel
+
+    have c221 : accepted 31 (1784,[181,37,61,151,1783],40) = true :=
+      joined (4513,2257,1) c219 c220 (by decide +kernel)
+
+    have c222 : accepted 32 (1448,[181,37,61,151,223],37) = true :=
+      joined (1783,223,3) c212 c221 (by decide +kernel)
+
+    have c223 : accepted 32 (1448,[37,61,151,223,1447],40) = true := by decide +kernel
+
+    have c224 : accepted 33 (224,[181,37,61,151,223],37) = true :=
+      joined (1447,181,3) c222 c223 (by decide +kernel)
+
+    have c225 : accepted 34 (152,[181,7,37,61,151],32) = true :=
+      joined (223,7,5) c211 c224 (by decide +kernel)
+
+    have c226 : accepted 35 (128,[19,181,7,37,61],29) = true :=
+      joined (151,19,3) c210 c225 (by decide +kernel)
+
+    have c227 : accepted 33 (608,[19,181,7,37,61,127],36) = true := by decide +kernel
+
+    have c228 : accepted 32 (854,[181,7,37,61,127,607],41) = true := by decide +kernel
+
+    have c229 : accepted 32 (854,[181,37,127,607,853],42) = true := by decide +kernel
+
+    have c230 : accepted 33 (608,[181,7,37,61,127,607],41) = true :=
+      joined (853,427,1) c228 c229 (by decide +kernel)
+
+    have c231 : accepted 34 (488,[19,181,7,37,61,127],36) = true :=
+      joined (607,19,5) c227 c230 (by decide +kernel)
+
+    have c232 : accepted 33 (608,[19,181,7,37,127,487],39) = true := by decide +kernel
+
+    have c233 : accepted 31 (5792,[181,7,37,127,487,607],44) = true := by decide +kernel
+
+    have c234 : accepted 29 (9398,[7,37,127,487,607,5791],49) = true := by decide +kernel
+
+    have c235 : accepted 27 (18794,[7,487,607,5791,9397],50) = true := by decide +kernel
+
+    have c236 : accepted 27 (18794,[7,487,607,5791,18793],51) = true := by decide +kernel
+
+    have c237 : accepted 28 (15584,[7,487,607,5791,9397],50) = true :=
+      joined (18793,9397,1) c235 c236 (by decide +kernel)
+
+    have c238 : accepted 27 (18794,[7,607,5791,9397,15583],55) = true := by decide +kernel
+
+    have c239 : accepted 26 (131072,[7,607,5791,15583,18793],56) = true := by decide +kernel
+
+    have c240 : accepted 25 (150344,[7,607,5791,15583,18793,131071],73) = true := by decide +kernel
+
+    have c241 : accepted 24 (524288,[7,607,5791,15583,131071,150343],76) = true := by decide +kernel
+
+    have c242 : accepted 20 (1202744,[7,607,5791,15583,131071,150343,524287],95) = true := by decide +kernel
+
+    have c243 : accepted 18 (1994624,[7,607,5791,15583,131071,524287,1202743],98) = true := by decide +kernel
+
+    have c244 : accepted 17 (4194272,[7,607,5791,131071,524287,1202743,1994623],105) = true := by decide +kernel
+
+    have c245 : accepted 17 (4194272,[7,607,5791,524287,1202743,1994623,4194271],110) = true := by decide +kernel
+
+    have c246 : accepted 18 (1994624,[7,607,5791,131071,524287,1202743,1994623],105) = true :=
+      joined (4194271,131071,5) c244 c245 (by decide +kernel)
+
+    have c247 : accepted 19 (1834994,[7,607,5791,15583,131071,524287,1202743],98) = true :=
+      joined (1994623,15583,7) c243 c246 (by decide +kernel)
+
+    have c248 : accepted 19 (1834994,[607,5791,15583,524287,1202743,1834993],99) = true := by decide +kernel
+
+    have c249 : accepted 20 (1202744,[7,607,5791,15583,131071,524287,1202743],98) = true :=
+      joined (1834993,917497,1) c247 c248 (by decide +kernel)
+
+    have c250 : accepted 21 (1048574,[7,607,5791,15583,131071,150343,524287],95) = true :=
+      joined (1202743,150343,3) c242 c249 (by decide +kernel)
+
+    have c251 : accepted 19 (1994624,[7,607,5791,15583,131071,150343,1048573],96) = true := by decide +kernel
+
+    have c252 : accepted 18 (8419208,[7,607,5791,131071,150343,1048573,1994623],103) = true := by decide +kernel
+
+    have c253 : accepted 18 (8419208,[607,5791,131071,1048573,1994623,8419207],106) = true := by decide +kernel
+
+    have c254 : accepted 19 (1994624,[7,607,5791,131071,150343,1048573,1994623],103) = true :=
+      joined (8419207,1052401,3) c252 c253 (by decide +kernel)
+
+    have c255 : accepted 20 (1834994,[7,607,5791,15583,131071,150343,1048573],96) = true :=
+      joined (1994623,15583,7) c251 c254 (by decide +kernel)
+
+    have c256 : accepted 20 (1834994,[607,5791,15583,150343,1048573,1834993],97) = true := by decide +kernel
+
+    have c257 : accepted 21 (1048574,[7,607,5791,15583,131071,150343,1048573],96) = true :=
+      joined (1834993,917497,1) c255 c256 (by decide +kernel)
+
+    have c258 : accepted 22 (917504,[7,607,5791,15583,131071,150343,524287],95) = true :=
+      joined (1048573,524287,1) c250 c257 (by decide +kernel)
+
+    have c259 : accepted 22 (917504,[607,5791,15583,131071,150343,524287,917503],112) = true := by decide +kernel
+
+    have c260 : accepted 23 (872648,[7,607,5791,15583,131071,150343,524287],95) = true :=
+      joined (917503,7,17) c258 c259 (by decide +kernel)
+
+    have c261 : accepted 23 (872648,[607,5791,131071,150343,524287,872647],98) = true := by decide +kernel
+
+    have c262 : accepted 24 (524288,[7,607,5791,15583,131071,150343,524287],95) = true :=
+      joined (872647,109081,3) c260 c261 (by decide +kernel)
+
+    have c263 : accepted 25 (150344,[7,607,5791,15583,131071,150343],76) = true :=
+      joined (524287,1,19) c241 c262 (by decide +kernel)
+
+    have c264 : accepted 26 (131072,[7,607,5791,15583,18793,131071],73) = true :=
+      joined (150343,18793,3) c240 c263 (by decide +kernel)
+
+    have c265 : accepted 27 (18794,[7,607,5791,15583,18793],56) = true :=
+      joined (131071,1,17) c239 c264 (by decide +kernel)
+
+    have c266 : accepted 28 (15584,[7,607,5791,9397,15583],55) = true :=
+      joined (18793,9397,1) c238 c265 (by decide +kernel)
+
+    have c267 : accepted 29 (9398,[7,487,607,5791,9397],50) = true :=
+      joined (15583,487,5) c237 c266 (by decide +kernel)
+
+    have c268 : accepted 30 (8288,[7,37,127,487,607,5791],49) = true :=
+      joined (9397,4699,1) c234 c267 (by decide +kernel)
+
+    have c269 : accepted 30 (8288,[127,487,607,5791,8287],54) = true := by decide +kernel
+
+    have c270 : accepted 31 (5792,[7,37,127,487,607,5791],49) = true :=
+      joined (8287,259,5) c268 c269 (by decide +kernel)
+
+    have c271 : accepted 32 (3584,[181,7,37,127,487,607],44) = true :=
+      joined (5791,181,5) c233 c270 (by decide +kernel)
+
+    have c272 : accepted 29 (19424,[181,37,127,487,607,3583],53) = true := by decide +kernel
+
+    have c273 : accepted 27 (28664,[181,37,127,487,3583,19423],58) = true := by decide +kernel
+
+    have c274 : accepted 25 (37592,[181,37,127,487,19423,28663],61) = true := by decide +kernel
+
+    have c275 : accepted 24 (75182,[181,487,19423,28663,37591],64) = true := by decide +kernel
+
+    have c276 : accepted 24 (75182,[181,487,19423,28663,75181],65) = true := by decide +kernel
+
+    have c277 : accepted 25 (37592,[181,487,19423,28663,37591],64) = true :=
+      joined (75181,37591,1) c275 c276 (by decide +kernel)
+
+    have c278 : accepted 26 (36038,[181,37,127,487,19423,28663],61) = true :=
+      joined (37591,4699,3) c274 c277 (by decide +kernel)
+
+    have c279 : accepted 26 (36038,[181,127,19423,28663,36037],62) = true := by decide +kernel
+
+    have c280 : accepted 27 (28664,[181,37,127,487,19423,28663],61) = true :=
+      joined (36037,18019,1) c278 c279 (by decide +kernel)
+
+    have c281 : accepted 28 (23168,[181,37,127,487,3583,19423],58) = true :=
+      joined (28663,3583,3) c273 c280 (by decide +kernel)
+
+    have c282 : accepted 28 (23168,[37,127,487,3583,19423,23167],65) = true := by decide +kernel
+
+    have c283 : accepted 29 (19424,[181,37,127,487,3583,19423],58) = true :=
+      joined (23167,181,7) c281 c282 (by decide +kernel)
+
+    have c284 : accepted 30 (15584,[181,37,127,487,607,3583],53) = true :=
+      joined (19423,607,5) c272 c283 (by decide +kernel)
+
+    have c285 : accepted 28 (23168,[181,37,127,607,3583,15583],58) = true := by decide +kernel
+
+    have c286 : accepted 28 (23168,[37,127,607,3583,15583,23167],65) = true := by decide +kernel
+
+    have c287 : accepted 29 (19424,[181,37,127,607,3583,15583],58) = true :=
+      joined (23167,181,7) c285 c286 (by decide +kernel)
+
+    have c288 : accepted 27 (131072,[181,37,127,3583,15583,19423],63) = true := by decide +kernel
+
+    have c289 : accepted 26 (155384,[181,37,127,3583,15583,19423,131071],80) = true := by decide +kernel
+
+    have c290 : accepted 24 (370688,[181,37,127,3583,15583,131071,155383],83) = true := by decide +kernel
+
+    have c291 : accepted 23 (524288,[37,127,3583,15583,131071,155383,370687],94) = true := by decide +kernel
+
+    have c292 : accepted 22 (1994624,[37,127,3583,15583,131071,155383,370687,524287],113) = true := by decide +kernel
+
+    have c293 : accepted 21 (3640328,[37,127,3583,131071,155383,370687,524287,1994623],120) = true := by decide +kernel
+
+    have c294 : accepted 21 (3640328,[37,131071,155383,370687,524287,1994623,3640327],123) = true := by decide +kernel
+
+    have c295 : accepted 22 (1994624,[37,127,3583,131071,155383,370687,524287,1994623],120) = true :=
+      joined (3640327,455041,3) c293 c294 (by decide +kernel)
+
+    have c296 : accepted 23 (524288,[37,127,3583,15583,131071,155383,370687,524287],113) = true :=
+      joined (1994623,15583,7) c292 c295 (by decide +kernel)
+
+    have c297 : accepted 24 (370688,[37,127,3583,15583,131071,155383,370687],94) = true :=
+      joined (524287,1,19) c291 c296 (by decide +kernel)
+
+    have c298 : accepted 25 (265142,[181,37,127,3583,15583,131071,155383],83) = true :=
+      joined (370687,181,11) c290 c297 (by decide +kernel)
+
+    have c299 : accepted 25 (265142,[181,127,15583,131071,155383,265141],84) = true := by decide +kernel
+
+    have c300 : accepted 26 (155384,[181,37,127,3583,15583,131071,155383],83) = true :=
+      joined (265141,132571,1) c298 c299 (by decide +kernel)
+
+    have c301 : accepted 27 (131072,[181,37,127,3583,15583,19423,131071],80) = true :=
+      joined (155383,19423,3) c289 c300 (by decide +kernel)
+
+    have c302 : accepted 28 (92672,[181,37,127,3583,15583,19423],63) = true :=
+      joined (131071,1,17) c288 c301 (by decide +kernel)
+
+    have c303 : accepted 27 (131072,[37,127,3583,15583,19423,92671],72) = true := by decide +kernel
+
+    have c304 : accepted 24 (1994624,[37,127,3583,15583,19423,92671,131071],89) = true := by decide +kernel
+
+    have c305 : accepted 23 (2965472,[37,127,3583,19423,92671,131071,1994623],96) = true := by decide +kernel
+
+    have c306 : accepted 22 (4194272,[37,127,3583,19423,131071,1994623,2965471],101) = true := by decide +kernel
+
+    have c307 : accepted 21 (33554168,[37,127,3583,19423,1994623,2965471,4194271],106) = true := by decide +kernel
+
+    have c308 : accepted 19 (636452864,[37,127,3583,19423,1994623,2965471,33554167],109) = true := by decide +kernel
+
+    have c309 : accepted 19 (636452864,[37,127,3583,1994623,2965471,33554167,636452863],124) = true := by decide +kernel
+
+    have c310 : accepted 20 (315740288,[37,127,3583,19423,1994623,2965471,33554167],109) = true :=
+      joined (636452863,19423,15) c308 c309 (by decide +kernel)
+
+    have c311 : accepted 20 (315740288,[37,3583,1994623,2965471,33554167,315740287],116) = true := by decide +kernel
+
+    have c312 : accepted 21 (33554168,[37,127,3583,19423,1994623,2965471,33554167],109) = true :=
+      joined (315740287,2466721,7) c310 c311 (by decide +kernel)
+
+    have c313 : accepted 22 (4194272,[37,127,3583,19423,1994623,2965471,4194271],106) = true :=
+      joined (33554167,4194271,3) c307 c312 (by decide +kernel)
+
+    have c314 : accepted 23 (2965472,[37,127,3583,19423,131071,1994623,2965471],101) = true :=
+      joined (4194271,131071,5) c306 c313 (by decide +kernel)
+
+    have c315 : accepted 24 (1994624,[37,127,3583,19423,92671,131071,1994623],96) = true :=
+      joined (2965471,92671,5) c305 c314 (by decide +kernel)
+
+    have c316 : accepted 25 (1437302,[37,127,3583,15583,19423,92671,131071],89) = true :=
+      joined (1994623,15583,7) c304 c315 (by decide +kernel)
+
+    have c317 : accepted 25 (1437302,[127,3583,15583,92671,131071,1437301],90) = true := by decide +kernel
+
+    have c318 : accepted 26 (1060568,[37,127,3583,15583,19423,92671,131071],89) = true :=
+      joined (1437301,718651,1) c316 c317 (by decide +kernel)
+
+    have c319 : accepted 26 (1060568,[127,15583,19423,92671,131071,1060567],92) = true := by decide +kernel
+
+    have c320 : accepted 27 (131072,[37,127,3583,15583,19423,92671,131071],89) = true :=
+      joined (1060567,132571,3) c318 c319 (by decide +kernel)
+
+    have c321 : accepted 28 (92672,[37,127,3583,15583,19423,92671],72) = true :=
+      joined (131071,1,17) c303 c320 (by decide +kernel)
+
+    have c322 : accepted 29 (19424,[181,37,127,3583,15583,19423],63) = true :=
+      joined (92671,181,9) c302 c321 (by decide +kernel)
+
+    have c323 : accepted 30 (15584,[181,37,127,607,3583,15583],58) = true :=
+      joined (19423,607,5) c287 c322 (by decide +kernel)
+
+    have c324 : accepted 31 (9398,[181,37,127,487,607,3583],53) = true :=
+      joined (15583,487,5) c284 c323 (by decide +kernel)
+
+    have c325 : accepted 31 (9398,[181,487,607,3583,9397],54) = true := by decide +kernel
+
+    have c326 : accepted 32 (3584,[181,37,127,487,607,3583],53) = true :=
+      joined (9397,4699,1) c324 c325 (by decide +kernel)
+
+    have c327 : accepted 33 (608,[181,7,37,127,487,607],44) = true :=
+      joined (3583,7,9) c271 c326 (by decide +kernel)
+
+    have c328 : accepted 34 (488,[19,181,7,37,127,487],39) = true :=
+      joined (607,19,5) c232 c327 (by decide +kernel)
+
+    have c329 : accepted 35 (128,[19,181,7,37,61,127],36) = true :=
+      joined (487,61,3) c231 c328 (by decide +kernel)
+
+    have c330 : accepted 36 (62,[19,181,7,37,61],29) = true :=
+      joined (127,1,7) c226 c329 (by decide +kernel)
+
+    have c331 : accepted 37 (38,[19,181,7,31,37],28) = true :=
+      joined (61,31,1) c209 c330 (by decide +kernel)
+
+    have c332 : accepted 38 (32,[19,19,181,7,31],27) = true :=
+      joined (37,19,1) c2 c331 (by decide +kernel)
+
+    have c333 : accepted 39 (14,[19,19,181,7],22) = true :=
+      joined (31,1,5) c1 c332 (by decide +kernel)
+
+    have c334 : accepted 39 (14,[19,19,181,13],23) = true := by decide +kernel
+
+    have c335 : accepted 40 (8,[19,19,181,7],22) = true :=
+      joined (13,7,1) c333 c334 (by decide +kernel)
+
+    have c336 : accepted 41 (6,[19,19,181],19) = true :=
+      joined (7,1,3) c0 c335 (by decide +kernel)
+    exact c336
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_debit_prod :
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  ∀ (L : List ℕ) (t : ℕ) (hL : ∀ p ∈ L, Nat.Prime p)
+      (ht : t ∣ L.prod),
+    L.prod = t * (debit L t).prod := by
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
   have debit_prod (L : List ℕ) (t : ℕ) (hL : ∀ p ∈ L, Nat.Prime p)
       (ht : t ∣ L.prod) : L.prod = t * (debit L t).prod := by
     induction L generalizing t with
@@ -2496,7 +3954,17 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         have hind : ps.prod = t*(debit ps t).prod := by apply ih <;> assumption
         rw [deq,if_neg hn,List.prod_cons,hind]
         ring
+  exact @debit_prod
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_mem_of_mem_debit :
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  ∀ {L : List ℕ} {t p : ℕ} (h : p ∈ debit L t),
+    p ∈ L := by
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
   have mem_of_mem_debit {L : List ℕ} {t p : ℕ} (h : p ∈ debit L t) : p ∈ L := by
     induction L generalizing t with
     | nil => simp [debit] at h
@@ -2511,8 +3979,17 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         rcases h with ha | hx
         · exact List.mem_cons.mpr (Or.inl ha)
         · exact List.mem_cons_of_mem _ (ih (t := t) hx)
+  exact @mem_of_mem_debit
 
-
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_rounded_upper :
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  ∀ {k d : ℕ} (hd : 0 < d),
+    (k : ℚ)/d ≤ (rounded k d : ℚ)/scale := by
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
   have rounded_upper {k d : ℕ} (hd : 0 < d) :
       (k : ℚ)/d ≤ (rounded k d : ℚ)/scale := by
     have hpos : (0:ℚ) < (scale:ℚ) := by norm_num [scale]
@@ -2523,14 +4000,25 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       have h2 := Nat.mod_lt (k*scale+d-1) hd
       omega
     exact_mod_cast (hnat.trans_eq (Nat.mul_comm _ _))
+  exact @rounded_upper
 
-  have cutoff_le {s : St} {p : ℕ} (hs : s.1 ≤ p)
-      (hp : 2^s.2.2 < p*(2*den s - 2^s.2.2))
-      (hden : 2^s.2.2 < 2*den s) : cutoff s ≤ p := by
-    apply max_le hs
-    exact Nat.succ_le_of_lt ((Nat.div_lt_iff_lt_mul (Nat.sub_pos_of_lt hden)).mpr hp)
-
-
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_below_spec :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let scale : ℕ := 2^96
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  ∀ {s : St} {m : ℕ} (h : below s m = true),
+    m < scale ∧
+      (2:ℚ)^s.2.2 * ((2:ℚ)^64+1) / ((den s : ℚ) * (2:ℚ)^64) <
+        2 * (1 - (m:ℚ)/(scale:ℚ)) := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let scale : ℕ := 2^96
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
   have below_spec {s : St} {m : ℕ} (h : below s m = true) :
       m < scale ∧
       (2:ℚ)^s.2.2 * ((2:ℚ)^64+1) / ((den s : ℚ) * (2:ℚ)^64) <
@@ -2561,10 +4049,21 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     have eq : (2*((scale:ℚ)-(m:ℚ)))/(scale:ℚ) = 2*(1-(m:ℚ)/(scale:ℚ)) := by
       field_simp [hsq.ne'] <;> ring
     exact aux.trans_eq eq
+  exact @below_spec
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_lowerWalk_top :
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
   let lowerStep (L : List ℕ) (p a : ℕ) (h : Hit) : ℕ :=
     if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a
-
+  ∀ (L : List ℕ) (p : ℕ) (v : List Hit) (a : ℕ),
+    v.foldl (lowerStep L p) a ≤ a := by
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lowerStep (L : List ℕ) (p a : ℕ) (h : Hit) : ℕ :=
+    if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a
   have lowerWalk_top (L : List ℕ) (p : ℕ) (v : List Hit) (a : ℕ) :
       v.foldl (lowerStep L p) a ≤ a := by
     induction v generalizing a with
@@ -2574,10 +4073,41 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       by_cases e : h.2.1 ≠ 1 ∧ label L h.2.1 = p
       · simpa only [lowerStep,if_pos e] using min_le_left a h.1
       · simp [lowerStep,e]
+  exact @lowerWalk_top
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_lower_le_cap :
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  ∀ (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ),
+    lower N L v p ≤ 64*N+1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  have lowerWalk_top := @proof_lowerWalk_top
   have lower_le_cap (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) :
       lower N L v p ≤ 64*N+1 := lowerWalk_top L p v _
+  exact @lower_le_cap
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_lowerWalk_hit :
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lowerStep (L : List ℕ) (p a : ℕ) (h : Hit) : ℕ :=
+    if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a
+  ∀ (L : List ℕ) (p : ℕ) (v : List Hit) (a : ℕ) {r : Hit}
+      (hr : r ∈ v) (e : r.2.1 ≠ 1 ∧ label L r.2.1 = p),
+    v.foldl (lowerStep L p) a ≤ r.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lowerStep (L : List ℕ) (p a : ℕ) (h : Hit) : ℕ :=
+    if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a
+  have lowerWalk_top := @proof_lowerWalk_top
   have lowerWalk_hit (L : List ℕ) (p : ℕ) (v : List Hit) (a : ℕ) {r : Hit}
       (hr : r ∈ v) (e : r.2.1 ≠ 1 ∧ label L r.2.1 = p) :
       v.foldl (lowerStep L p) a ≤ r.1 := by
@@ -2589,12 +4119,43 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         apply (lowerWalk_top L p v (lowerStep L p a r)).trans
         simpa only [lowerStep,if_pos e] using min_le_right a r.1
       · exact ih (lowerStep L p a h) hr
+  exact @lowerWalk_hit
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_lower_le_hit :
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  ∀ {N : ℕ} {L : List ℕ} {v : List Hit} {r : Hit}
+      (hr : r ∈ v) (e : r.2.1 ≠ 1),
+    lower N L v (label L r.2.1) ≤ r.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  have lowerWalk_hit := @proof_lowerWalk_hit
   have lower_le_hit {N : ℕ} {L : List ℕ} {v : List Hit} {r : Hit}
       (hr : r ∈ v) (e : r.2.1 ≠ 1) :
       lower N L v (label L r.2.1) ≤ r.1 :=
     lowerWalk_hit L _ v _ hr ⟨e,rfl⟩
+  exact @lower_le_hit
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_lowerWalk_floor :
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lowerStep (L : List ℕ) (p a : ℕ) (h : Hit) : ℕ :=
+    if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a
+  ∀ (L : List ℕ) (p : ℕ) (v : List Hit) (a b : ℕ)
+      (ha : b ≤ a) (hv : ∀ r ∈ v, b ≤ r.1),
+    b ≤ v.foldl (lowerStep L p) a := by
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lowerStep (L : List ℕ) (p a : ℕ) (h : Hit) : ℕ :=
+    if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a
   have lowerWalk_floor (L : List ℕ) (p : ℕ) (v : List Hit) (a b : ℕ)
       (ha : b ≤ a) (hv : ∀ r ∈ v, b ≤ r.1) : b ≤ v.foldl (lowerStep L p) a := by
     induction v generalizing a with
@@ -2605,11 +4166,34 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         · simpa only [lowerStep,if_pos e] using le_min ha (hv h List.mem_cons_self)
         · simpa only [lowerStep,if_neg e] using ha
       · exact fun r hr => hv r (List.mem_cons_of_mem _ hr)
+  exact @lowerWalk_floor
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_lower_range :
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  ∀ {N : ℕ} {L : List ℕ} {v : List Hit} (p : ℕ)
+      (hv : ∀ r ∈ v, N ≤ r.1),
+    N ≤ lower N L v p := by
+  let Hit := ℕ × ℕ × ℕ
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  have lowerWalk_floor := @proof_lowerWalk_floor
   have lower_range {N : ℕ} {L : List ℕ} {v : List Hit} (p : ℕ)
       (hv : ∀ r ∈ v, N ≤ r.1) : N ≤ lower N L v p :=
     lowerWalk_floor L p v _ _ (by omega) hv
+  exact @lower_range
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_prime_mem_of_dvd_list :
+  ∀ {p : ℕ} (hp : p.Prime) {L : List ℕ}
+      (hL : ∀ d ∈ L, d.Prime) (hd : p ∣ L.prod),
+    p ∈ L := by
   have prime_mem_of_dvd_list {p : ℕ} (hp : p.Prime) {L : List ℕ}
       (hL : ∀ d ∈ L, d.Prime) (hd : p ∣ L.prod) : p ∈ L := by
     induction L with
@@ -2620,7 +4204,13 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       · exact List.mem_cons.mpr (Or.inl ((Nat.prime_dvd_prime_iff_eq hp
           (hL d List.mem_cons_self)).mp h))
       · exact List.mem_cons_of_mem _ (ih (fun e he => hL e (List.mem_cons_of_mem _ he)) h)
+  exact @prime_mem_of_dvd_list
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_find_donor :
+  ∀ (v : List ℕ) (t : ℕ) (hd : ∃ p ∈ v, p ∣ t),
+    ∃ p ∈ v, p ∣ t ∧ v.find? (fun p => t%p == 0) = some p := by
   have find_donor (v : List ℕ) (t : ℕ) (hd : ∃ p ∈ v, p ∣ t) :
       ∃ p ∈ v, p ∣ t ∧ v.find? (fun p => t%p == 0) = some p := by
     induction v with
@@ -2639,7 +4229,18 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
           refine ⟨s,List.mem_cons_of_mem _ hm,hs,?_⟩
           have hz : ¬ t%p = 0 := fun hh => e (Nat.dvd_of_mod_eq_zero hh)
           simpa [List.find?,hz] using hf
+  exact @find_donor
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_label_dvd_mem :
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  ∀ {t : ℕ} {L : List ℕ} (hne : t ≠ 1) (hd : t ∣ L.prod)
+      (hp : ∀ p ∈ L, Nat.Prime p),
+    label L t ∈ L ∧ label L t ∣ t := by
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  have prime_mem_of_dvd_list := @proof_prime_mem_of_dvd_list
+  have find_donor := @proof_find_donor
   have label_dvd_mem {t : ℕ} {L : List ℕ} (hne : t ≠ 1) (hd : t ∣ L.prod)
       (hp : ∀ p ∈ L, Nat.Prime p) : label L t ∈ L ∧ label L t ∣ t := by
     have hm := prime_mem_of_dvd_list (Nat.minFac_prime hne) hp ((Nat.minFac_dvd t).trans hd)
@@ -2648,11 +4249,22 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     have hl : label L t = p := by simp [label,hf]
     rw [hl]
     exact ⟨by simpa using hp',hd'⟩
+  exact @label_dvd_mem
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_pick_sources :
+  let Hit := ℕ × ℕ × ℕ
   let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
     | none => some h
     | some prev => if h.1 < prev.1 then some h else x
-
+  ∀ {x : Option Hit} {h r : Hit}
+      (he : pick x h = some r),
+    r = h ∨ x = some r := by
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
   have pick_sources {x : Option Hit} {h r : Hit}
       (he : pick x h = some r) : r = h ∨ x = some r := by
     cases x with
@@ -2661,7 +4273,23 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       by_cases hs : h.1 < s.1
       · exact Or.inl (Option.some.inj (by simpa only [pick,if_pos hs] using he)).symm
       · exact Or.inr (by simpa only [pick,if_neg hs] using he)
+  exact @pick_sources
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_foldPick_sources :
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  ∀ {v : List Hit} {x : Option Hit} {r : Hit}
+      (he : v.foldl pick x = some r),
+    r ∈ v ∨ x = some r := by
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  have pick_sources := @proof_pick_sources
   have foldPick_sources {v : List Hit} {x : Option Hit} {r : Hit}
       (he : v.foldl pick x = some r) : r ∈ v ∨ x = some r := by
     induction v generalizing x with
@@ -2672,16 +4300,46 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       · rcases pick_sources hr with hr | hx
         · exact Or.inl (List.mem_cons.mpr (Or.inl hr))
         · exact Or.inr hx
+  exact @foldPick_sources
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_pick_keep :
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
   let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
-
+  ∀ {x : Option Hit} {b : ℕ} (h : Hit) (hx : AtMost x b),
+    AtMost (pick x h) b := by
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
   have pick_keep {x : Option Hit} {b : ℕ} (h : Hit) (hx : AtMost x b) :
       AtMost (pick x h) b := by
     obtain ⟨s,rfl,hs⟩ := hx
     by_cases e : h.1 < s.1
     · exact ⟨h,by simp [pick,e],e.le.trans hs⟩
     · exact ⟨s,by simp [pick,e],hs⟩
+  exact @pick_keep
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_pick_new :
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
+  ∀ {x : Option Hit} (h : Hit),
+    AtMost (pick x h) h.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
   have pick_new {x : Option Hit} (h : Hit) : AtMost (pick x h) h.1 := by
     cases x with
     | none => exact ⟨h,rfl,le_rfl⟩
@@ -2689,13 +4347,48 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       by_cases e : h.1 < s.1
       · exact ⟨h,by simp [pick,e],le_rfl⟩
       · exact ⟨s,by simp [pick,e],le_of_not_gt e⟩
+  exact @pick_new
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_foldPick_keep :
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
+  ∀ (v : List Hit) {x : Option Hit} {b : ℕ} (hx : AtMost x b),
+    AtMost (v.foldl pick x) b := by
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
+  have pick_keep := @proof_pick_keep
   have foldPick_keep (v : List Hit) {x : Option Hit} {b : ℕ} (hx : AtMost x b) :
       AtMost (v.foldl pick x) b := by
     induction v generalizing x with
     | nil => exact hx
     | cons h v ih => exact ih (pick_keep h hx)
+  exact @foldPick_keep
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_foldPick_new :
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
+  ∀ {v : List Hit} (x : Option Hit) {h : Hit} (hh : h ∈ v),
+    AtMost (v.foldl pick x) h.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let pick (x : Option Hit) (h : Hit) : Option Hit := match x with
+    | none => some h
+    | some prev => if h.1 < prev.1 then some h else x
+  let AtMost (x : Option Hit) (b : ℕ) : Prop := ∃ r, x = some r ∧ r.1 ≤ b
+  have pick_new := @proof_pick_new
+  have foldPick_keep := @proof_foldPick_keep
   have foldPick_new {v : List Hit} (x : Option Hit) {h : Hit} (hh : h ∈ v) :
       AtMost (v.foldl pick x) h.1 := by
     induction v generalizing x with
@@ -2705,31 +4398,497 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       · subst r
         exact foldPick_keep v (pick_new h)
       · exact ih (pick x r) hr
+  exact @foldPick_new
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_firstHit_mem :
+  let Hit := ℕ × ℕ × ℕ
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  ∀ {v : List Hit} {r : Hit} (h : firstHit v = some r),
+    r ∈ v := by
+  let Hit := ℕ × ℕ × ℕ
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  have foldPick_sources := @proof_foldPick_sources
   have firstHit_mem {v : List Hit} {r : Hit} (h : firstHit v = some r) : r ∈ v := by
     rcases foldPick_sources (v := v) (x := none) h with hr | hr
     · exact hr
     · cases hr
+  exact @firstHit_mem
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_firstHit_min :
+  let Hit := ℕ × ℕ × ℕ
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  ∀ {v : List Hit} {r : Hit} (hr : firstHit v = some r)
+      {h : Hit} (hh : h ∈ v),
+    r.1 ≤ h.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  have foldPick_new := @proof_foldPick_new
   have firstHit_min {v : List Hit} {r : Hit} (hr : firstHit v = some r)
       {h : Hit} (hh : h ∈ v) : r.1 ≤ h.1 := by
     obtain ⟨s,es,hs⟩ := foldPick_new none hh
     have he : some r = some s := hr.symm.trans es
     rw [Option.some.inj he]
     exact hs
+  exact @firstHit_min
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_firstHit_none :
+  let Hit := ℕ × ℕ × ℕ
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  ∀ {v : List Hit} (h : firstHit v = none),
+    ∀ r, r ∉ v := by
+  let Hit := ℕ × ℕ × ℕ
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  have foldPick_new := @proof_foldPick_new
   have firstHit_none {v : List Hit} (h : firstHit v = none) : ∀ r, r ∉ v := by
     intro r hr
     obtain ⟨s,es,_⟩ := foldPick_new none hr
     have : (none : Option Hit) = some s := h.symm.trans es
     cases this
+  exact @firstHit_none
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_accZero (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  ∀ (s : St),
+    accepted 0 s = false := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
   have accZero (s : St) : accepted 0 s = false := rfl
+  exact @accZero
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_accSucc (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  ∀ (k : ℕ) (s : St),
+    accepted (k+1) s =
+      (match step s with
+       | .inl _ => true
+       | .inr (.inl v) => accepted k v
+       | .inr (.inr (_,v,w)) => accepted k v && accepted k w) := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
   have accSucc (k : ℕ) (s : St) : accepted (k+1) s =
       (match step s with
        | .inl _ => true
        | .inr (.inl v) => accepted k v
        | .inr (.inr (_,v,w)) => accepted k v && accepted k w) := rfl
+  exact @accSucc
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_accepted_sound (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  ∀ (P : St → Prop)
+      (move : ∀ s, P s → match step s with
+        | .inl _ => False
+        | .inr (.inl v) => P v
+        | .inr (.inr (_,v,w)) => P v ∨ P w),
+    ∀ fuel s, accepted fuel s = true → ¬P s := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  have accZero := @proof_accZero hint rowsAt
+  have accSucc := @proof_accSucc hint rowsAt
   have accepted_sound (P : St → Prop)
       (move : ∀ s, P s → match step s with
         | .inl _ => False
@@ -2756,11 +4915,18 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
           rcases (show P v ∨ P w by simpa only [he] using hm) with hv | hw
           · exact ih v both.1 hv
           · exact ih w both.2 hw
+  exact @accepted_sound
 
-
-  /- A divisor of a prime-list product occurs in the executable enumeration.
-  The selected entries, in their original order, also witness it as an actual
-  sublist product. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_divisor_sublist :
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  ∀ {L : List ℕ} {d : ℕ}
+      (hprime : ∀ p ∈ L, Nat.Prime p) (hd : d ∣ L.prod),
+    ∃ S : List ℕ, S.Sublist L ∧ S.prod = d ∧ d ∈ subProducts L := by
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
   have divisor_sublist {L : List ℕ} {d : ℕ}
       (hprime : ∀ p ∈ L, Nat.Prime p) (hd : d ∣ L.prod) :
       ∃ S : List ℕ, S.Sublist L ∧ S.prod = d ∧ d ∈ subProducts L := by
@@ -2787,10 +4953,16 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         refine ⟨S,.cons p hS,hprod,?_⟩
         change d ∈ subProducts ps ++ (subProducts ps).map (p * ·)
         exact List.mem_append.mpr (Or.inl hrow)
+  exact @divisor_sublist
 
-  /- Seven consecutive exponents starting at the validator's first dyadic
-  value cover the entire inclusive interval [N,64*N]. This also works when
-  `N / t = 0`, where the first permitted exponent is one. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_exponent_in_row :
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  ∀ {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
+      (heq : q + 1 = 2 ^ b * t) (hlo : N ≤ q) (hhi : q ≤ 64 * N),
+    ∃ j ∈ List.range 7, start N t + j = b := by
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
   have exponent_in_row {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
       (heq : q + 1 = 2 ^ b * t) (hlo : N ≤ q) (hhi : q ≤ 64 * N) :
       ∃ j ∈ List.range 7, start N t + j = b := by
@@ -2818,38 +4990,42 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       rw [hscale, ← heq] at hbig
       omega
     refine ⟨b - start N t, List.mem_range.mpr (by omega), by omega⟩
+  exact @exponent_in_row
 
-  /- Even an untrusted proposed factor is safe when the checker itself
-  verifies both strict bounds and tests the remainder. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_proper_prime :
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  ∀ {q : ℕ} (hq : Nat.Prime q) (d : ℕ),
+    proper q d = false := by
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
   have proper_prime {q : ℕ} (hq : Nat.Prime q) (d : ℕ) : proper q d = false := by
     have h : ¬ (1 < d ∧ d < q ∧ q % d = 0) := by
       rintro ⟨hd,hdq,hm⟩
       exact Nat.not_prime_of_dvd_of_lt (Nat.dvd_of_mod_eq_zero hm) hd hdq hq
     simp [proper, h]
+  exact @proper_prime
 
-  /- The congruence test is forced for a prime root when the donor product
-  has no factor three. It may not be applied on the strength of primality
-  alone. -/
-  have residue_of_form {q b t D : ℕ} (hq : Nat.Prime q) (hlarge : 3 < q)
-      (hform : q+1 = 2^b*t) (hd : t ∣ D) (hthree : ¬3 ∣ D) : q % 3 = 1 := by
-    have hnot0 : q % 3 ≠ 0 := by
-      intro hz
-      exact Nat.not_prime_of_dvd_of_lt (Nat.dvd_of_mod_eq_zero hz)
-        (by decide : 2 ≤ 3) hlarge hq
-    have hnot2 : q % 3 ≠ 2 := by
-      intro hz
-      have hs : 3 ∣ q+1 := Nat.dvd_of_mod_eq_zero (by omega)
-      rw [hform] at hs
-      rcases Nat.prime_three.dvd_mul.mp hs with hpow | ht
-      · exact (by decide : ¬3 ∣ 2) (Nat.prime_three.dvd_of_dvd_pow hpow)
-      · exact hthree (ht.trans hd)
-    omega
-
-  /- These are the fixed arithmetic restrictions applied before the
-  small-modulus and factor-hint tests in the validator. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_screen_prime (hint : ℕ → ℕ) :
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
   let Eligible (q : ℕ) : Prop :=
     7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
-
+  ∀ {q : ℕ} (hq : Nat.Prime q) (he : Eligible q),
+    screen q = true := by
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  have proper_prime := @proof_proper_prime
   have screen_prime {q : ℕ} (hq : Nat.Prime q) (he : Eligible q) :
       screen q = true := by
     have hany : small.any (proper q) = false := by
@@ -2857,28 +5033,256 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     have hc : decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧
         q ≠ 8191 ∧ q ≠ 16381) = true := decide_eq_true he
     simp [screen, hc, hany, proper_prime hq]
+  exact @screen_prime
 
-  /- Both endpoints are included. The fast test on the whole row only
-  discards rows whose least allowed dyadic value already exceeds the cap. -/
-  have mem_row_of_form {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_raw_mem_row_of_form (hint : ℕ → ℕ) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  ∀ {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
       (heq : q + 1 = 2 ^ b * t) (hlo : N ≤ q) (hhi : q ≤ 64 * N)
-      (hs : screen q = true) : (⟨q,t,b⟩ : Hit) ∈ row N t := by
+      (hs : screen q = true),
+    (⟨q,t,b⟩ : Hit) ∈ rawRow N t := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  have exponent_in_row := @proof_exponent_in_row
+  have raw_mem_row_of_form {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
+      (heq : q + 1 = 2 ^ b * t) (hlo : N ≤ q) (hhi : q ≤ 64 * N)
+      (hs : screen q = true) : (⟨q,t,b⟩ : Hit) ∈ rawRow N t := by
     obtain ⟨j,hj,hjb⟩ := exponent_in_row ht hb heq hlo hhi
     have hpow : 2 ≤ 2 ^ b := by
       simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hb)
     have hmul := Nat.mul_le_mul_right t hpow
     have hguard : ¬64*N+1 < 2*t := by omega
     have hq : 2^b*t-1 = q := by omega
-    simp only [row, if_neg hguard]
+    simp only [rawRow, if_neg hguard]
     apply List.mem_filterMap.mpr
     refine ⟨j,hj,?_⟩
     dsimp only
     rw [hjb, hq]
     simp [hlo, hhi, hs]
+  exact @raw_mem_row_of_form
 
-  /- The exact canonical triple for every eligible true root is present.
-  A pure root (`t = 1`) is also covered by `mem_row_of_form` directly,
-  without consulting the list of mixed hits. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_foundIn :
+  ∀ {T : Type} (f : T → Bool) (xs : List T) {v : T}
+      (hf : xs.find? f = some v),
+    v ∈ xs := by
+  have foundIn {T : Type} (f : T → Bool) (xs : List T) {v : T}
+      (hf : xs.find? f = some v) : v ∈ xs := by
+    induction xs with
+    | nil => simp [List.find?] at hf
+    | cons a xs ih =>
+      by_cases ha : f a = true
+      · have he : a = v := Option.some.inj (by simpa [List.find?,ha] using hf)
+        exact List.mem_cons.mpr (Or.inl he.symm)
+      · have hfalse : f a = false := by cases hv : f a <;> simp_all
+        apply List.mem_cons_of_mem
+        exact ih (by simpa [List.find?,hfalse] using hf)
+  exact @foundIn
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_mem_row_of_form (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  ∀ {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
+      (heq : q+1 = 2^b*t) (hlo : N ≤ q) (hhi : q ≤ 64*N)
+      (hs : screen q = true),
+    ((q,t,b) : Hit) ∈ row N t := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  have raw_mem_row_of_form := @proof_raw_mem_row_of_form hint
+  have foundIn := @proof_foundIn
+  have mem_row_of_form {N q b t : ℕ} (ht : 0 < t) (hb : 1 ≤ b)
+      (heq : q+1 = 2^b*t) (hlo : N ≤ q) (hhi : q ≤ 64*N)
+      (hs : screen q = true) : ((q,t,b) : Hit) ∈ row N t := by
+    have hraw := raw_mem_row_of_form ht hb heq hlo hhi hs
+    have hpow : 2 ≤ 2^b := by
+      simpa using (Nat.pow_le_pow_right (by decide : 0 < 2) hb)
+    have hmul := Nat.mul_le_mul_right t hpow
+    have hguard : ¬64*N+1 < 2*t := by omega
+    have hq : 2^b*t-1 = q := by omega
+    cases hf : (rowsAt (t%251)).find? (fun v => v.1 == t) with
+    | none => simpa only [row,if_neg hguard,hf] using hraw
+    | some v =>
+      by_cases ok : v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t
+      · have emax : b ≤ v.2.1 := by
+          by_contra! he
+          have pp : 2^(v.2.1+1) ≤ 2^b :=
+            Nat.pow_le_pow_right (by decide : 0 < 2) (by omega)
+          have pm := Nat.mul_le_mul_right t pp
+          have htmax := ok.2
+          omega
+        have hrow := foundIn _ _ hf
+        have hall := List.all_eq_true.mp (catalogueChecked ⟨t%251,Nat.mod_lt _ (by decide)⟩) v hrow
+        have heqs : v.2.2 = ((List.range v.2.1).map (·+1)).filter
+            (fun j => screen (2^j*v.1-1)) := by simpa using hall
+        have hbin : b ∈ v.2.2 := by
+          rw [heqs]
+          apply List.mem_filter.mpr
+          refine ⟨List.mem_map.mpr ⟨b-1,List.mem_range.mpr (by omega),by omega⟩,?_⟩
+          simpa only [ok.1,hq] using hs
+        simp only [row,if_neg hguard,hf,if_pos ok]
+        apply List.mem_filterMap.mpr
+        exact ⟨b,hbin,by simp [hq,hb,hlo,hhi]⟩
+      · simpa only [row,if_neg hguard,hf,if_neg ok] using hraw
+  exact @mem_row_of_form
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_root_mem_hits (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  ∀ {R : Finset ℕ} {L : List ℕ} {q N : ℕ}
+      (hcap : Capacity R L.prod)
+      (hR : ∀ r ∈ R, r.Prime ∧ r ≠ 2) (hL : ∀ p ∈ L, Nat.Prime p)
+      (hq : q ∈ R) (hroot : ∀ r ∈ R, ¬r ∣ q+1) (he : Eligible q)
+      (hlo : N ≤ q) (hhi : q ≤ 64*N),
+    (⟨q,oddPart q,(q+1).factorization 2⟩ : Hit) ∈ hits N L := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  have divisor_sublist := @proof_divisor_sublist
+  have screen_prime := @proof_screen_prime hint
+  have mem_row_of_form := @proof_mem_row_of_form hint rowsAt catalogueChecked
   have root_mem_hits {R : Finset ℕ} {L : List ℕ} {q N : ℕ}
       (hcap : Capacity R L.prod)
       (hR : ∀ r ∈ R, r.Prime ∧ r ≠ 2) (hL : ∀ p ∈ L, Nat.Prime p)
@@ -2890,9 +5294,19 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     have hp : 0 < oddPart q := Nat.ordCompl_pos 2 (by omega : q+1 ≠ 0)
     exact List.mem_flatMap.mpr ⟨_,ht,
       mem_row_of_form hp hb hform hlo hhi (screen_prime (hR q hq).1 he)⟩
+  exact @root_mem_hits
 
-  /- Subset multiplication preserves every multiplicatively closed property
-  of the donor tokens. This covers positivity and exclusion of the prime two. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_subProduct_closed :
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  ∀ {L : List ℕ} {t : ℕ} {P : ℕ → Prop}
+      (hone : P 1) (hmul : ∀ x y, P x → P y → P (x*y))
+      (hL : ∀ p ∈ L, P p) (ht : t ∈ subProducts L),
+    P t := by
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
   have subProduct_closed {L : List ℕ} {t : ℕ} {P : ℕ → Prop}
       (hone : P 1) (hmul : ∀ x y, P x → P y → P (x*y))
       (hL : ∀ p ∈ L, P p) (ht : t ∈ subProducts L) : P t := by
@@ -2907,10 +5321,42 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       · exact ih htail hx
       · obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hx
         exact hmul p u (hL p (by simp)) (ih htail hu)
+  exact @subProduct_closed
 
-  have row_spec {N t : ℕ} {h : Hit} (ht : 0 < t) (hr : h ∈ row N t) :
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_raw_row_spec (hint : ℕ → ℕ) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  ∀ {N t : ℕ} {h : Hit} (ht : 0 < t) (hr : h ∈ rawRow N t),
+    N ≤ h.1 ∧ h.1 ≤ 64*N ∧ h.2.1=t ∧ 1 ≤ h.2.2 ∧ h.1+1=2^h.2.2*t := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  have raw_row_spec {N t : ℕ} {h : Hit} (ht : 0 < t) (hr : h ∈ rawRow N t) :
       N ≤ h.1 ∧ h.1 ≤ 64*N ∧ h.2.1=t ∧ 1 ≤ h.2.2 ∧ h.1+1=2^h.2.2*t := by
-    dsimp only [row] at hr
+    dsimp only [rawRow] at hr
     split at hr
     · simp at hr
     · obtain ⟨j,_,hj⟩ := List.mem_filterMap.mp hr
@@ -2923,7 +5369,142 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         have hpos := Nat.mul_pos (Nat.two_pow_pos (start N t+j)) ht
         exact ⟨hwin.1,hwin.2.1,rfl,hb,by dsimp only; omega⟩
       next _ => simp at hj
+  exact @raw_row_spec
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_row_spec (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  ∀ {N t : ℕ} {h : Hit} (ht : 0 < t) (hr : h ∈ row N t),
+    N ≤ h.1 ∧ h.1 ≤ 64*N ∧ h.2.1=t ∧ 1 ≤ h.2.2 ∧ h.1+1=2^h.2.2*t := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  have raw_row_spec := @proof_raw_row_spec hint
+  have row_spec {N t : ℕ} {h : Hit} (ht : 0 < t) (hr : h ∈ row N t) :
+      N ≤ h.1 ∧ h.1 ≤ 64*N ∧ h.2.1=t ∧ 1 ≤ h.2.2 ∧ h.1+1=2^h.2.2*t := by
+    by_cases hg : 64*N+1 < 2*t
+    · simp [row,hg] at hr
+    · cases hf : (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => exact raw_row_spec ht (by simpa only [row,if_neg hg,hf] using hr)
+      | some v =>
+        by_cases ok : v.1=t ∧ 64*N+1 < 2^(v.2.1+1)*t
+        · simp only [row,if_neg hg,hf,if_pos ok] at hr
+          obtain ⟨b,_,he⟩ := List.mem_filterMap.mp hr
+          dsimp only at he
+          split at he
+          next win =>
+            have eqh := Option.some.inj he
+            subst h
+            have pos := Nat.mul_pos (Nat.two_pow_pos b) ht
+            exact ⟨win.2.1,win.2.2,rfl,win.1,by dsimp only; omega⟩
+          next _ => simp at he
+        · exact raw_row_spec ht (by simpa only [row,if_neg hg,hf,if_neg ok] using hr)
+  exact @row_spec
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_hits_spec (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  ∀ {N : ℕ} {L : List ℕ} {h : Hit}
+      (hpos : ∀ p ∈ L, 0 < p) (hh : h ∈ hits N L),
+    N ≤ h.1 ∧ h.1 ≤ 64*N ∧ h.2.1 ∈ subProducts L ∧ 1 ≤ h.2.2 ∧
+        h.1+1 = 2^h.2.2*h.2.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  have subProduct_closed := @proof_subProduct_closed
+  have row_spec := @proof_row_spec hint rowsAt
   have hits_spec {N : ℕ} {L : List ℕ} {h : Hit}
       (hpos : ∀ p ∈ L, 0 < p) (hh : h ∈ hits N L) :
       N ≤ h.1 ∧ h.1 ≤ 64*N ∧ h.2.1 ∈ subProducts L ∧ 1 ≤ h.2.2 ∧
@@ -2933,9 +5514,70 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       (fun _ _ => Nat.mul_pos) hpos ht
     obtain ⟨hlo,hhi,ho,hb,hform⟩ := row_spec htpos hr
     exact ⟨hlo,hhi,by simpa only [ho] using ht,hb,by simpa only [ho] using hform⟩
+  exact @hits_spec
 
-  /- Even a retained composite record has the canonical values of both
-  fields for its numerical q. The proof needs odd donor tokens only. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_hits_canonical (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  ∀ {N : ℕ} {L : List ℕ} {h : Hit}
+      (hL : ∀ p ∈ L, p.Prime ∧ p ≠ 2) (hh : h ∈ hits N L),
+    h.2.1 = oddPart h.1 ∧ h.2.2 = (h.1+1).factorization 2 := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  have subProduct_closed := @proof_subProduct_closed
+  have hits_spec := @proof_hits_spec hint rowsAt
   have hits_canonical {N : ℕ} {L : List ℕ} {h : Hit}
       (hL : ∀ p ∈ L, p.Prime ∧ p ≠ 2) (hh : h ∈ hits N L) :
       h.2.1 = oddPart h.1 ∧ h.2.2 = (h.1+1).factorization 2 := by
@@ -2954,13 +5596,32 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
          _ = 2^h.2.2*oddPart h.1 := by
            rw [← hv]
            exact (Nat.ordProj_mul_ordCompl_eq_self (h.1+1) 2).symm
+  exact @hits_canonical
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_residual_le :
+  ∀ (R : Finset ℕ),
+    (∏ p ∈ R, p) ≤ ∏ p ∈ R, (p+1) := by
   have residual_le (R : Finset ℕ) :
       (∏ p ∈ R, p) ≤ ∏ p ∈ R, (p+1) := by
     exact Finset.prod_le_prod' (fun p _ => Nat.le_succ p)
+  exact @residual_le
 
-  /- Remove the positive surplus 1 in the binary factor before estimating
-  any individual residual factor. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_state_strict :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ}
+      (E : StateBalance a s.2.2 s.2.1.prod R),
+    2^s.2.2*(∏ p ∈ R, (p+1)) < 2*den s*(∏ p ∈ R, p) := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
   have state_strict {a : ℕ} {s : St} {R : Finset ℕ}
       (E : StateBalance a s.2.2 s.2.1.prod R) :
       2^s.2.2*(∏ p ∈ R, (p+1)) < 2*den s*(∏ p ∈ R, p) := by
@@ -2979,14 +5640,49 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         ac_rfl
     by_contra! h
     exact (not_lt_of_ge (Nat.mul_le_mul_left (2^a) h)) hsmall
+  exact @state_strict
 
-  /- The validator's overfull branch rejects an impossible state. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_not_above :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ}
+      (E : StateBalance a s.2.2 s.2.1.prod R),
+    2^s.2.2 < 2*den s := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  have residual_le := @proof_residual_le
+  have state_strict := @proof_state_strict
   have not_above {a : ℕ} {s : St} {R : Finset ℕ}
       (E : StateBalance a s.2.2 s.2.1.prod R) : 2^s.2.2 < 2*den s := by
     by_contra! h
     exact (not_lt_of_ge (Nat.mul_le_mul h (residual_le R))) (state_strict (s:=s) E)
+  exact @not_above
 
-  /- Every residual prime obeys the integer cutoff used by the validator. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_state_cutoff_le :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ}
+      (E : StateBalance a s.2.2 s.2.1.prod R) (hN : ∀ p ∈ R, s.1 ≤ p),
+    ∀ p ∈ R, cutoff s ≤ p := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  have residual_le := @proof_residual_le
+  have state_strict := @proof_state_strict
+  have not_above := @proof_not_above
   have state_cutoff_le {a : ℕ} {s : St} {R : Finset ℕ}
       (E : StateBalance a s.2.2 s.2.1.prod R) (hN : ∀ p ∈ R, s.1 ≤ p) :
       ∀ p ∈ R, cutoff s ≤ p := by
@@ -3010,25 +5706,63 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       rw [Nat.mul_comm p]; omega
     have hdiv := (Nat.div_lt_iff_lt_mul hgap).mpr hmono
     exact max_le (hN p hp) (by omega)
+  exact @state_cutoff_le
 
-  /- The known factor including the maximal binary correction. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_upper_nonneg :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
   let upper (s : St) : ℚ :=
     (1+1/(2:ℚ)^64)*(2:ℚ)^s.2.2/(den s:ℚ)
-
+  ∀ (s : St),
+    0 ≤ upper s := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let upper (s : St) : ℚ :=
+    (1+1/(2:ℚ)^64)*(2:ℚ)^s.2.2/(den s:ℚ)
   have upper_nonneg (s : St) : 0 ≤ upper s := by
     dsimp only [upper]
     positivity
+  exact @upper_nonneg
 
-  /- This is precisely the expression returned by the discrete comparison
-  in below_spec. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_upper_eq_quotient :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let upper (s : St) : ℚ :=
+    (1+1/(2:ℚ)^64)*(2:ℚ)^s.2.2/(den s:ℚ)
+  ∀ (s : St),
+    upper s = (2:ℚ)^s.2.2*((2:ℚ)^64+1)/((den s:ℚ)*(2:ℚ)^64) := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let upper (s : St) : ℚ :=
+    (1+1/(2:ℚ)^64)*(2:ℚ)^s.2.2/(den s:ℚ)
   have upper_eq_quotient (s : St) :
       upper s = (2:ℚ)^s.2.2*((2:ℚ)^64+1)/((den s:ℚ)*(2:ℚ)^64) := by
     dsimp only [upper]
     by_cases hd : (den s:ℚ) = 0
     · simp [hd]
     · field_simp [hd] <;> ring
+  exact @upper_eq_quotient
 
-  /- Exact rational abundance at the current exponent. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_state_index :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ}
+      (E : StateBalance a s.2.2 s.2.1.prod R) (hR : ∀ p ∈ R, 0 < p)
+      (hD : 0 < s.2.1.prod),
+    ((1+1/(2:ℚ)^a)*(2:ℚ)^s.2.2/(den s:ℚ)) *
+        (∏ p ∈ R, (1+1/(p:ℚ))) = 2 := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
   have state_index {a : ℕ} {s : St} {R : Finset ℕ}
       (E : StateBalance a s.2.2 s.2.1.prod R) (hR : ∀ p ∈ R, 0 < p)
       (hD : 0 < s.2.1.prod) :
@@ -3054,8 +5788,28 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       simp only [den,Nat.cast_mul,Nat.cast_ofNat]
     rw [hbody,hden]
     field_simp [hprod.ne',hd,ha] <;> linear_combination hcast
+  exact @state_index
 
-  /- The exact state supplies the lower bound demanded by reject_node. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_state_upper :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let upper (s : St) : ℚ :=
+    (1+1/(2:ℚ)^64)*(2:ℚ)^s.2.2/(den s:ℚ)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ}
+      (E : StateBalance a s.2.2 s.2.1.prod R) (hR : ∀ p ∈ R, 0 < p)
+      (hD : 0 < s.2.1.prod) (ha : 64 ≤ a),
+    (2:ℚ) ≤ upper s * ∏ p ∈ R, (1+1/(p:ℚ)) := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let upper (s : St) : ℚ :=
+    (1+1/(2:ℚ)^64)*(2:ℚ)^s.2.2/(den s:ℚ)
+  have state_index := @proof_state_index
   have state_upper {a : ℕ} {s : St} {R : Finset ℕ}
       (E : StateBalance a s.2.2 s.2.1.prod R) (hR : ∀ p ∈ R, 0 < p)
       (hD : 0 < s.2.1.prod) (ha : 64 ≤ a) :
@@ -3067,13 +5821,26 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         (by positivity)) (by positivity)
     exact (state_index (s:=s) E hR hD).symm.le.trans (mul_le_mul_of_nonneg_right hfixed
       (Finset.prod_nonneg (fun _ _ => by positivity)))
+  exact @state_upper
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_ledger_pos :
+  ∀ {L : List ℕ} (hp : ∀ p ∈ L, Nat.Prime p),
+    0 < L.prod := by
   have ledger_pos {L : List ℕ} (hp : ∀ p ∈ L, Nat.Prime p) : 0 < L.prod := by
     induction L with
     | nil => simp
     | cons a L ih =>
       exact Nat.mul_pos (hp a (by simp)).pos (ih (fun p h => hp p (by simp [h])))
+  exact @ledger_pos
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_ledger_count :
+  ∀ {p : ℕ} (L : List ℕ) (hp : ∀ a ∈ L, Nat.Prime a),
+    L.prod.factorization p = L.count p := by
+  have ledger_pos := @proof_ledger_pos
   have ledger_count {p : ℕ} (L : List ℕ) (hp : ∀ a ∈ L, Nat.Prime a) :
       L.prod.factorization p = L.count p := by
     induction L with
@@ -3089,9 +5856,14 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       · subst p
         simp [List.count_cons, Nat.add_comm]
       · simp [Finsupp.single_apply, List.count_cons, h, Ne.symm h]
+  exact @ledger_count
 
-  /- Sum a list of costs by donor value. The finite set may be any larger
-  support and repeated entries of the list are retained. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_ledger_sum :
+  ∀ (D : Finset ℕ) (w : ℕ → ℕ) (L : List ℕ)
+      (inc : ∀ p ∈ L, p ∈ D),
+    (∑ p ∈ D, L.count p * w p) = (L.map w).sum := by
   have ledger_sum (D : Finset ℕ) (w : ℕ → ℕ) (L : List ℕ)
       (inc : ∀ p ∈ L, p ∈ D) :
       (∑ p ∈ D, L.count p * w p) = (L.map w).sum := by
@@ -3108,7 +5880,15 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         · simp [List.count_cons, h, Ne.symm h]
       rw [Finset.sum_congr rfl (fun p _ => atom p), Finset.sum_add_distrib, ih hr]
       simp [ha]
+  exact @ledger_sum
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_covered_sum :
+  ∀ (Q : Finset ℕ) (v : List ℕ) (w : ℕ → ℕ)
+      (inc : ∀ q ∈ Q, q ∈ v),
+    ∑ q ∈ Q, w q ≤ (v.map w).sum := by
+  have ledger_sum := @proof_ledger_sum
   have covered_sum (Q : Finset ℕ) (v : List ℕ) (w : ℕ → ℕ)
       (inc : ∀ q ∈ Q, q ∈ v) :
       ∑ q ∈ Q, w q ≤ (v.map w).sum := by
@@ -3122,7 +5902,20 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       _ ≤ ∑ q ∈ v.toFinset, v.count q * w q :=
         Finset.sum_le_sum_of_subset_of_nonneg sub (fun _ _ _ => Nat.zero_le _)
       _ = _ := ledger_sum v.toFinset w v (fun p h => List.mem_toFinset.mpr h)
+  exact @covered_sum
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_atom_bound :
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
+  ∀ {q m : ℕ} (hm : 2 ≤ m) (hmq : m ≤ q),
+    mass q ≤ (rounded 2 (m-1) : ℚ) / scale := by
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
+  have rounded_upper := @proof_rounded_upper
   have atom_bound {q m : ℕ} (hm : 2 ≤ m) (hmq : m ≤ q) :
       mass q ≤ (rounded 2 (m-1) : ℚ) / scale := by
     have hm' : (2 : ℚ) ≤ m := by exact_mod_cast hm
@@ -3135,7 +5928,76 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       _ ≤ _ := by
         simpa only [Nat.cast_sub (by omega : 1 ≤ m), Nat.cast_one, Nat.cast_ofNat] using
           (rounded_upper (k:=2) (d:=m-1) (by omega))
+  exact @atom_bound
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_pure_cost (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ)) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
+  ∀ {N : ℕ} (Q : Finset ℕ) (hN : 2 ≤ N)
+      (hfloor : ∀ q ∈ Q, N ≤ q) (hpow : ∀ q ∈ Q, ∃ b : ℕ, q+1 = 2^b)
+      (coverage : ∀ q ∈ Q, q ≤ 64*N → q ∈ (row N 1).map (fun t : Hit => t.1)),
+    ∑ q ∈ Q, mass q ≤ (mersenneCost N : ℚ)/scale := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
+  have rounded_upper := @proof_rounded_upper
+  have covered_sum := @proof_covered_sum
+  have atom_bound := @proof_atom_bound
   have pure_cost {N : ℕ} (Q : Finset ℕ) (hN : 2 ≤ N)
       (hfloor : ∀ q ∈ Q, N ≤ q) (hpow : ∀ q ∈ Q, ∃ b : ℕ, q+1 = 2^b)
       (coverage : ∀ q ∈ Q, q ≤ 64*N → q ∈ (row N 1).map (fun t : Hit => t.1)) :
@@ -3179,9 +6041,121 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       _ ≤ (∑ q ∈ E, mass q) + 4 / ((2:ℚ)^(j+1)-2) := hs
       _ ≤ _ := add_le_add hlo htail
       _ = (mersenneCost N : ℚ)/scale := by simp only [mersenneCost, Nat.cast_add, add_div]
+  exact @pure_cost
 
-  /- The deficit test's mass is an upper bound for the actual canonical
-  roots, also when a donor such as 19 occurs more than once in the ledger. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_node_mass (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let roots (R : Finset ℕ) : Finset ℕ := R.filter fun q => ∀ r ∈ R, ¬ r ∣ q+1
+  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  ∀ {R : Finset ℕ} {L : List ℕ} {N : ℕ} (hN : 2 ≤ N)
+      (hcap : Capacity R L.prod) (hR : ∀ r ∈ R, r.Prime ∧ r ≠ 2)
+      (hL : ∀ p ∈ L, p.Prime ∧ p ≠ 2) (helig : ∀ q ∈ R, Eligible q)
+      (hfloor : ∀ q ∈ R, N ≤ q),
+    (∑ q ∈ roots R, mass q) ≤ (totalCost N L (hits N L) : ℚ)/scale := by
+  let Hit := ℕ × ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let roots (R : Finset ℕ) : Finset ℕ := R.filter fun q => ∀ r ∈ R, ¬ r ∣ q+1
+  let mass (q : ℕ) : ℚ := 2/((q:ℚ)-1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  have lower_le_cap := @proof_lower_le_cap
+  have lower_le_hit := @proof_lower_le_hit
+  have lower_range := @proof_lower_range
+  have label_dvd_mem := @proof_label_dvd_mem
+  have screen_prime := @proof_screen_prime hint
+  have mem_row_of_form := @proof_mem_row_of_form hint rowsAt catalogueChecked
+  have root_mem_hits := @proof_root_mem_hits hint rowsAt catalogueChecked
+  have hits_spec := @proof_hits_spec hint rowsAt
+  have ledger_pos := @proof_ledger_pos
+  have ledger_count := @proof_ledger_count
+  have ledger_sum := @proof_ledger_sum
+  have atom_bound := @proof_atom_bound
+  have pure_cost := @proof_pure_cost hint rowsAt
   have node_mass {R : Finset ℕ} {L : List ℕ} {N : ℕ} (hN : 2 ≤ N)
       (hcap : Capacity R L.prod) (hR : ∀ r ∈ R, r.Prime ∧ r ≠ 2)
       (hL : ∀ p ∈ L, p.Prime ∧ p ≠ 2) (helig : ∀ q ∈ R, Eligible q)
@@ -3255,37 +6229,313 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     calc
       _ ≤ (mersenneCost N : ℚ)/scale + ((L.map w).sum : ℚ)/scale := add_le_add pure hm
       _ = _ := by simp only [totalCost, Nat.cast_add, add_div]
+  exact @node_mass
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_list_prod_pos :
+  ∀ {L : List ℕ} (hp : ∀ p ∈ L, 0 < p),
+    0 < L.prod := by
+  have list_prod_pos {L : List ℕ} (hp : ∀ p ∈ L, 0 < p) : 0 < L.prod := by
+    induction L with
+    | nil => decide
+    | cons r L ih =>
+      exact Nat.mul_pos (hp r (by simp)) (ih (fun p h => hp p (List.mem_cons_of_mem _ h)))
+  exact @list_prod_pos
+
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_donor_pos :
+  let St := ℕ × List ℕ × ℕ
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
   let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
     StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
     (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
     (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
     (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
     (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
-
-  have list_prod_pos {L : List ℕ} (hp : ∀ p ∈ L, 0 < p) : 0 < L.prod := by
-    induction L with
-    | nil => decide
-    | cons r L ih =>
-      exact Nat.mul_pos (hp r (by simp)) (ih (fun p h => hp p (List.mem_cons_of_mem _ h)))
-
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R),
+    0 < s.2.1.prod := by
+  let St := ℕ × List ℕ × ℕ
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have list_prod_pos := @proof_list_prod_pos
   have donor_pos {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R) :
       0 < s.2.1.prod :=
     list_prod_pos (fun p hp => (M.2.2.2.1 p hp).1.pos)
+  exact @donor_pos
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_cutoff_six :
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R),
+    6 ≤ cutoff s := by
+  let St := ℕ × List ℕ × ℕ
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
   have cutoff_six {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R) :
       6 ≤ cutoff s :=
     M.2.2.2.2.2.2.2.1.trans (le_max_left _ _)
+  exact @cutoff_six
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_covered (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let roots (R : Finset ℕ) : Finset ℕ := R.filter fun q => ∀ r ∈ R, ¬ r ∣ q+1
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
+      {p : ℕ} (hr : p ∈ roots R) (hhi : p ≤ 64*cutoff s),
+    (⟨p,oddPart p,(p+1).factorization 2⟩ : Hit) ∈ hits (cutoff s) s.2.1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let roots (R : Finset ℕ) : Finset ℕ := R.filter fun q => ∀ r ∈ R, ¬ r ∣ q+1
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have root_mem_hits := @proof_root_mem_hits hint rowsAt catalogueChecked
+  have state_cutoff_le := @proof_state_cutoff_le
   have covered {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
       {p : ℕ} (hr : p ∈ roots R) (hhi : p ≤ 64*cutoff s) :
       (⟨p,oddPart p,(p+1).factorization 2⟩ : Hit) ∈ hits (cutoff s) s.2.1 := by
     obtain ⟨hp,hroot⟩ := Finset.mem_filter.mp hr
     exact root_mem_hits M.2.1 M.2.2.1 (fun t ht => (M.2.2.2.1 t ht).1)
       hp hroot (M.2.2.2.2.2.1 p hp) (state_cutoff_le (s:=s) M.1 M.2.2.2.2.2.2.1 p hp) hhi
+  exact @covered
 
-  /- The first numerical candidate is at most every residual prime. For a
-  non-root prime the argument first descends to the least residual root. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_first_le_residual (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit}
+      (M : Model a s R) (hf : firstHit (hits (cutoff s) s.2.1) = some v),
+    ∀ p ∈ R, v.1 ≤ p := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have firstHit_mem := @proof_firstHit_mem
+  have firstHit_min := @proof_firstHit_min
+  have hits_spec := @proof_hits_spec hint rowsAt
+  have covered := @proof_covered hint rowsAt catalogueChecked
   have first_le_residual {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit}
       (M : Model a s R) (hf : firstHit (hits (cutoff s) s.2.1) = some v) :
       ∀ p ∈ R, v.1 ≤ p := by
@@ -3295,7 +6545,114 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     by_cases hi : p ≤ 64*cutoff s
     · exact firstHit_min hf (covered M hp hi)
     · omega
+  exact @first_le_residual
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_empty_window (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
+      (hf : firstHit (hits (cutoff s) s.2.1) = none),
+    ∀ p ∈ R, 64*cutoff s+1 ≤ p := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have firstHit_none := @proof_firstHit_none
+  have covered := @proof_covered hint rowsAt catalogueChecked
   have empty_window {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
       (hf : firstHit (hits (cutoff s) s.2.1) = none) :
       ∀ p ∈ R, 64*cutoff s+1 ≤ p := by
@@ -3303,19 +6660,269 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     intro p hp
     by_contra! hl
     exact firstHit_none hf _ (covered M hp (by omega))
+  exact @empty_window
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_skip_model :
+  let St := ℕ × List ℕ × ℕ
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a k : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
+      (hf : ∀ p ∈ R, k+1 ≤ p) (hk : 6 ≤ k+1),
+    Model a (skip s k) R := by
+  let St := ℕ × List ℕ × ℕ
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
   have skip_model {a k : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
       (hf : ∀ p ∈ R, k+1 ≤ p) (hk : 6 ≤ k+1) : Model a (skip s k) R :=
     ⟨M.1,M.2.1,M.2.2.1,M.2.2.2.1,M.2.2.2.2.1,M.2.2.2.2.2.1,hf,hk,M.2.2.2.2.2.2.2.2⟩
+  exact @skip_model
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_jump_model (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
+      (hf : firstHit (hits (cutoff s) s.2.1) = none),
+    Model a (skip s (64*cutoff s)) R := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have cutoff_six := @proof_cutoff_six
+  have empty_window := @proof_empty_window hint rowsAt catalogueChecked
+  have skip_model := @proof_skip_model
   have jump_model {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
       (hf : firstHit (hits (cutoff s) s.2.1) = none) :
       Model a (skip s (64*cutoff s)) R := by
     have hc := cutoff_six M
     exact skip_model M (empty_window M hf) (by omega)
+  exact @jump_model
 
-  /- An odd prime divisor of an odd prime's successor is strictly smaller.
-  Consequently a genuine candidate at the numerical floor is a root. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_first_is_root (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit}
+      (M : Model a s R) (hf : firstHit (hits (cutoff s) s.2.1) = some v)
+      (hq : v.1 ∈ R),
+    ∀ r ∈ R, ¬r ∣ v.1+1 := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have first_le_residual := @proof_first_le_residual hint rowsAt catalogueChecked
   have first_is_root {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit}
       (M : Model a s R) (hf : firstHit (hits (cutoff s) s.2.1) = some v)
       (hq : v.1 ∈ R) : ∀ r ∈ R, ¬r ∣ v.1+1 := by
@@ -3330,7 +6937,127 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     have H := hfloor r hr
     have hp := hrp.1.two_le
     omega
+  exact @first_is_root
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_present_model (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit}
+      (M : Model a s R) (hf : firstHit (hits (cutoff s) s.2.1) = some v)
+      (hq : v.1 ∈ R),
+    Model a (take s v) (R.erase v.1) := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have debit_prod := @proof_debit_prod
+  have mem_of_mem_debit := @proof_mem_of_mem_debit
+  have firstHit_mem := @proof_firstHit_mem
+  have hits_spec := @proof_hits_spec hint rowsAt
+  have hits_canonical := @proof_hits_canonical hint rowsAt
+  have cutoff_six := @proof_cutoff_six
+  have first_le_residual := @proof_first_le_residual hint rowsAt catalogueChecked
+  have first_is_root := @proof_first_is_root hint rowsAt catalogueChecked
   have present_model {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit}
       (M : Model a s R) (hf : firstHit (hits (cutoff s) s.2.1) = some v)
       (hq : v.1 ∈ R) : Model a (take s v) (R.erase v.1) := by
@@ -3347,7 +7074,7 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     have hsplit := debit_prod s.2.1 v.2.1 (fun p hp => (M.2.2.2.1 p hp).1) hdiv
     have E := take_exact M.1 hq ht hform hsplit
     have C := take_root M.2.1 hq (D' := (debit s.2.1 v.2.1).prod)
-      (by simpa only [← hcan.1] using hsplit)
+      (hsplit.trans (congrArg (fun t => t * (debit s.2.1 v.2.1).prod) hcan.1))
     have old {p : ℕ} (hp : p ∈ R.erase v.1) : p ∈ R := Finset.mem_of_mem_erase hp
     have hcredit {p : ℕ} (hp : p ∈ (take s v).2.1) :
         p ∈ s.2.1 ∨ p = v.1 := by
@@ -3375,7 +7102,126 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     · have hc := cutoff_six M
       change 6 ≤ v.1+1
       omega
+  exact @present_model
 
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_fork_model (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit} (M : Model a s R)
+      (hf : firstHit (hits (cutoff s) s.2.1) = some v),
+    Model a (skip s v.1) R ∨ Model a (take s v) (R.erase v.1) := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have firstHit_mem := @proof_firstHit_mem
+  have hits_spec := @proof_hits_spec hint rowsAt
+  have cutoff_six := @proof_cutoff_six
+  have first_le_residual := @proof_first_le_residual hint rowsAt catalogueChecked
+  have skip_model := @proof_skip_model
+  have present_model := @proof_present_model hint rowsAt catalogueChecked
   have fork_model {a : ℕ} {s : St} {R : Finset ℕ} {v : Hit} (M : Model a s R)
       (hf : firstHit (hits (cutoff s) s.2.1) = some v) :
       Model a (skip s v.1) R ∨ Model a (take s v) (R.erase v.1) := by
@@ -3390,9 +7236,168 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       · have hc := cutoff_six M
         have hlo := (hits_spec (fun p hp => (M.2.2.2.1 p hp).1.pos) (firstHit_mem hf)).1
         omega
+  exact @fork_model
 
-  /- The only additional input to the whole one-node interpretation is the
-  analytic deficient-node lemma. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_step_model (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
+      (hdef : below s (totalCost (cutoff s) s.2.1 (hits (cutoff s) s.2.1)) = true → False),
+    match step s with
+      | .inl _ => False
+      | .inr (.inl v) => Model a v R
+      | .inr (.inr (h,v,w)) => Model a v R ∨ Model a w (R.erase h.1) := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have not_above := @proof_not_above
+  have jump_model := @proof_jump_model hint rowsAt catalogueChecked
+  have fork_model := @proof_fork_model hint rowsAt catalogueChecked
   have step_model {a : ℕ} {s : St} {R : Finset ℕ} (M : Model a s R)
       (hdef : below s (totalCost (cutoff s) s.2.1 (hits (cutoff s) s.2.1)) = true → False) :
       match step s with
@@ -3411,8 +7416,173 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         have hs : step s = .inr (.inr (v,skip s v.1,take s v)) := by
           simp [step, habove, hd, hf]
         simpa only [hs] using fork_model M hf
+  exact @step_model
 
-  /- Interpret every constructor of the executable step on a realization. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_move (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} (ha : 64 ≤ a) (s : St)
+      (hs : ∃ R : Finset ℕ, Model a s R),
+    match step s with
+      | .inl _ => False
+      | .inr (.inl v) => ∃ R : Finset ℕ, Model a v R
+      | .inr (.inr (_,v,w)) => (∃ R : Finset ℕ, Model a v R) ∨ (∃ R : Finset ℕ, Model a w R) := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have below_spec := @proof_below_spec
+  have state_cutoff_le := @proof_state_cutoff_le
+  have upper_nonneg := @proof_upper_nonneg
+  have upper_eq_quotient := @proof_upper_eq_quotient
+  have state_upper := @proof_state_upper
+  have node_mass := @proof_node_mass hint rowsAt catalogueChecked
+  have donor_pos := @proof_donor_pos
+  have step_model := @proof_step_model hint rowsAt catalogueChecked
   have move {a : ℕ} (ha : 64 ≤ a) (s : St)
       (hs : ∃ R : Finset ℕ, Model a s R) :
       match step s with
@@ -3442,15 +7612,228 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
         obtain ⟨h,v,w⟩ := branch
         have alt : Model a v R ∨ Model a w (R.erase h.1) := by simpa only [he] using sem
         exact alt.elim (fun hv => Or.inl ⟨R,hv⟩) (fun hw => Or.inr ⟨R.erase h.1,hw⟩)
+  exact @move
 
-  /- An accepted finite tree has no mathematical realization. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_accepted_impossible (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a fuel : ℕ} {s : St} {R : Finset ℕ}
+      (ha : 64 ≤ a) (checked : accepted fuel s = true) (M : Model a s R),
+    False := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  have accepted_sound := @proof_accepted_sound hint rowsAt
+  have move := @proof_move hint rowsAt catalogueChecked
   have accepted_impossible {a fuel : ℕ} {s : St} {R : Finset ℕ}
       (ha : 64 ≤ a) (checked : accepted fuel s = true) (M : Model a s R) : False :=
     accepted_sound (fun s => ∃ R : Finset ℕ, Model a s R) (move ha)
       fuel s checked ⟨R,M⟩
+  exact @accepted_impossible
 
-  /- Every putative perfect configuration in the remaining residue class
-  realizes the literal initial state of the executable. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_initial_model :
+  let St := ℕ × List ℕ × ℕ
+  let initial : St := (6,[19,19,181],19)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let initialKnown : Finset ℕ := {3,5,8191,16381}
+  let core : ℕ := 19^2*181^2
+  let coreSum : ℕ := (1+19^2)*(1+181^2)
+  let Balance (a : ℕ) (S : Finset ℕ) : Prop :=
+    (2^a+1)*coreSum*(∏ p ∈ S,(p+1)) = 2^(a+1)*core*(∏ p ∈ S,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
+  ∀ {a : ℕ} {S : Finset ℕ}
+      (hp : ∀ p ∈ S, p.Prime ∧ p ≠ 2)
+      (hout : ∀ p ∈ S, p ∉ ({19,181} : Finset ℕ)) (E : Balance a S)
+      (ha : a%4=2),
+    Model a initial (S \ initialKnown) := by
+  let St := ℕ × List ℕ × ℕ
+  let initial : St := (6,[19,19,181],19)
+  let oddPart (q : ℕ) : ℕ := ordCompl[2] (q+1)
+  let Capacity (R : Finset ℕ) (D : ℕ) : Prop := (∏ q ∈ R, oddPart q) ∣ D*∏ q ∈ R, q
+  let StateBalance (a B D : ℕ) (R : Finset ℕ) : Prop :=
+    (2^a+1)*2^B*(∏ p ∈ R,(p+1)) = 5*2^(a+1)*D*(∏ p ∈ R,p)
+  let initialKnown : Finset ℕ := {3,5,8191,16381}
+  let core : ℕ := 19^2*181^2
+  let coreSum : ℕ := (1+19^2)*(1+181^2)
+  let Balance (a : ℕ) (S : Finset ℕ) : Prop :=
+    (2^a+1)*coreSum*(∏ p ∈ S,(p+1)) = 2^(a+1)*core*(∏ p ∈ S,p)
+  let Eligible (q : ℕ) : Prop :=
+    7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381
+  let Model (a : ℕ) (s : St) (R : Finset ℕ) : Prop :=
+    StateBalance a s.2.2 s.2.1.prod R ∧ Capacity R s.2.1.prod ∧
+    (∀ p ∈ R, p.Prime ∧ p ≠ 2) ∧ (∀ p ∈ s.2.1, p.Prime ∧ p ≠ 2) ∧
+    (∀ p ∈ s.2.1, p ∉ R) ∧ (∀ p ∈ R, Eligible p) ∧
+    (∀ p ∈ R, s.1 ≤ p) ∧ 6 ≤ s.1 ∧
+    (∀ r ∈ R, ∀ p ∈ R, ∀ q ∈ R, r ∣ p+1 → r ∣ q+1 → p=q)
   have initial_model {a : ℕ} {S : Finset ℕ}
       (hp : ∀ p ∈ S, p.Prime ∧ p ≠ 2)
       (hout : ∀ p ∈ S, p ∉ ({19,181} : Finset ℕ)) (E : Balance a S)
@@ -3490,9 +7873,163 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       exact (show 6 ≤ 7 by decide).trans (hel p h).1
     · decide
     · exact Core19181.node_unique (F:=initialKnown) hp hout E
+  exact @initial_model
 
-  /- All residues and all positive exponents are covered, conditional only
-  on the independent numerical certificate for the initial state. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_balance_impossible (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  let initial : St := (6,[19,19,181],19)
+  let core : ℕ := 19^2*181^2
+  let coreSum : ℕ := (1+19^2)*(1+181^2)
+  let Balance (a : ℕ) (S : Finset ℕ) : Prop :=
+    (2^a+1)*coreSum*(∏ p ∈ S,(p+1)) = 2^(a+1)*core*(∏ p ∈ S,p)
+  ∀ {fuel a : ℕ} {S : Finset ℕ}
+      (checked : accepted fuel initial = true) (hp : ∀ p ∈ S, p.Prime ∧ p ≠ 2)
+      (hout : ∀ p ∈ S, p ∉ ({19,181} : Finset ℕ)) (E : Balance a S),
+    False := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  let initial : St := (6,[19,19,181],19)
+  let core : ℕ := 19^2*181^2
+  let coreSum : ℕ := (1+19^2)*(1+181^2)
+  let Balance (a : ℕ) (S : Finset ℕ) : Prop :=
+    (2^a+1)*coreSum*(∏ p ∈ S,(p+1)) = 2^(a+1)*core*(∏ p ∈ S,p)
+  have accepted_impossible := @proof_accepted_impossible hint rowsAt catalogueChecked
+  have initial_model := @proof_initial_model
   have balance_impossible {fuel a : ℕ} {S : Finset ℕ}
       (checked : accepted fuel initial = true) (hp : ∀ p ∈ S, p.Prime ∧ p ≠ 2)
       (hout : ∀ p ∈ S, p ∉ ({19,181} : Finset ℕ)) (E : Balance a S) : False := by
@@ -3502,9 +8039,160 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
       by_cases hm : a%2=1
       · exact Or.inl (Nat.odd_iff.mpr hm)
       · exact Or.inr (by omega)
+  exact @balance_impossible
 
-  /- Original arithmetic predicate in R2.H2, before factoring its
-  core-product term. A positive exponent is already enough. -/
+set_option maxRecDepth 40000 in
+set_option maxHeartbeats 4000000 in
+private theorem proof_test_impossible (hint : ℕ → ℕ) (rowsAt : ℕ → List (ℕ × ℕ × List ℕ))
+    (catalogueChecked :
+      let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+      let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+      let screen (q : ℕ) : Bool :=
+        decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+          !(small.any (proper q)) && !(proper q (hint q))
+      ∀ i : Fin 251, (rowsAt i.val).all (fun v =>
+          v.2.2 == ((List.range v.2.1).map (·+1)).filter (fun b => screen (2^b*v.1-1))) = true) :
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  let initial : St := (6,[19,19,181],19)
+  let core : ℕ := 19^2*181^2
+  ∀ {fuel a : ℕ} {S : Finset ℕ}
+      (checked : accepted fuel initial = true) (ha : 0 < a)
+      (hp : ∀ p ∈ S, p.Prime ∧ ¬ p ∣ 2^a*core)
+      (E : (∏ q ∈ (2^a*core).primeFactors,
+          (1+q^(2^a*core).factorization q)) *
+        (∏ p ∈ S, (1+p)) = (2*(2^a*core))*(∏ p ∈ S,p)),
+    False := by
+  let Hit := ℕ × ℕ × ℕ
+  let St := ℕ × List ℕ × ℕ
+  let Step := Sum Bool (Sum St (Hit × St × St))
+  let proper (q d : ℕ) : Bool := decide (1 < d ∧ d < q ∧ q % d = 0)
+  let small : List ℕ := [5,7,11,13,17,19,23,29,31,37,41,43]
+  let screen (q : ℕ) : Bool :=
+    decide (7 ≤ q ∧ q % 3 = 1 ∧ q ≠ 19 ∧ q ≠ 181 ∧ q ≠ 8191 ∧ q ≠ 16381) &&
+      !(small.any (proper q)) && !(proper q (hint q))
+  let subProducts (L : List ℕ) : List ℕ :=
+    L.foldr (fun p (xs : List ℕ) => xs ++ xs.map (p * ·)) [1]
+  let start (N t : ℕ) : ℕ := max 1 ((N/t).log2+1)
+  let rawRow (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      (List.range 7).filterMap fun j =>
+        let b := start N t+j
+        let q := 2^b*t-1
+        if N ≤ q ∧ q ≤ 64*N ∧ screen q = true then some (q,t,b) else none
+  let row (N t : ℕ) : List Hit :=
+    if 64*N+1 < 2*t then [] else
+      match (rowsAt (t%251)).find? (fun v => v.1 == t) with
+      | none => rawRow N t
+      | some v =>
+        if v.1 = t ∧ 64*N+1 < 2^(v.2.1+1)*t then
+          v.2.2.filterMap (fun b =>
+            let q := 2^b*t-1
+            if 1 ≤ b ∧ N ≤ q ∧ q ≤ 64*N then some (q,t,b) else none)
+        else rawRow N t
+  let hits (N : ℕ) (L : List ℕ) : List Hit := (subProducts L).flatMap (row N)
+  let label (L : List ℕ) (t : ℕ) : ℕ := (L.reverse.find? (fun p => t%p == 0)).getD 0
+  let lower (N : ℕ) (L : List ℕ) (v : List Hit) (p : ℕ) : ℕ :=
+    v.foldl (fun a h => if h.2.1 ≠ 1 ∧ label L h.2.1 = p then min a h.1 else a) (64*N+1)
+  let firstHit (v : List Hit) : Option Hit :=
+    v.foldl (fun (x : Option Hit) h => match x with
+      | none => some h
+      | some prev => if h.1 < prev.1 then some h else x) none
+  let debit (L : List ℕ) : ℕ → List ℕ :=
+    L.foldr (fun p (f : ℕ → List ℕ) t => if t%p=0 then f (t/p) else p::f t) (fun _ => [])
+  let den (s : St) : ℕ := 5*s.2.1.prod
+  let cutoff (s : St) : ℕ := max s.1 ((2^s.2.2)/(2*den s-2^s.2.2)+1)
+  let scale : ℕ := 2^96
+  let rounded (k d : ℕ) : ℕ := (k*scale+d-1)/d
+  let tailPower (N : ℕ) : ℕ := 2^((64*N+1).log2+1)
+  let mersenneCost (N : ℕ) : ℕ :=
+    ((row N 1).map (fun h => rounded 2 (h.1-1))).sum + rounded 4 (tailPower N-2)
+  let totalCost (N : ℕ) (L : List ℕ) (hs : List Hit) : ℕ :=
+    mersenneCost N + (L.map (fun p => rounded 2 (lower N L hs p-1))).sum
+  let below (s : St) (m : ℕ) : Bool :=
+    decide (2^s.2.2*(2^64+1)*scale < 2^65*den s*(scale-m))
+  let skip (s : St) (q : ℕ) : St := (q+1,s.2.1,s.2.2)
+  let take (s : St) (r : Hit) : St := (r.1+1,debit s.2.1 r.2.1 ++ [r.1],s.2.2+r.2.2)
+  let step (s : St) : Step :=
+    if 2*den s ≤ 2^s.2.2 then .inl true else
+      let N := cutoff s
+      let v := hits N s.2.1
+      if below s (totalCost N s.2.1 v) then .inl false else
+        match firstHit v with
+        | none => .inr (.inl (skip s (64*N)))
+        | some h => .inr (.inr (h,skip s h.1,take s h))
+  let accepted (k : ℕ) : St → Bool :=
+    Nat.rec (motive := fun _ => St → Bool) (fun _ => false) (fun _ recurse s =>
+      match step s with
+      | .inl _ => true
+      | .inr (.inl v) => recurse v
+      | .inr (.inr (_,v,w)) => recurse v && recurse w) k
+  let initial : St := (6,[19,19,181],19)
+  let core : ℕ := 19^2*181^2
+  let coreSum : ℕ := (1+19^2)*(1+181^2)
+  have balance_impossible := @proof_balance_impossible hint rowsAt catalogueChecked
   have test_impossible {fuel a : ℕ} {S : Finset ℕ}
       (checked : accepted fuel initial = true) (ha : 0 < a)
       (hp : ∀ p ∈ S, p.Prime ∧ ¬ p ∣ 2^a*core)
@@ -3533,8 +8221,14 @@ theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
     calc
       _ = (2*(2^a*core))*(∏ p ∈ S,p) := E
       _ = _ := by rw [pow_succ (2:ℕ) a]; ac_rfl
+  exact @test_impossible
 
-  exact test_impossible checked_initial ha hp
+theorem square_excluded {a : ℕ} {S : Finset ℕ} (ha : 0 < a)
+    (hp : ∀ p ∈ S, p.Prime ∧ ¬ p ∣ 2^a*(19^2*181^2 : ℕ)) :
+    (∏ q ∈ (2^a*(19^2*181^2 : ℕ)).primeFactors, (1+q^(2^a*(19^2*181^2 : ℕ)).factorization q)) *
+        (∏ p ∈ S, (1+p)) ≠ (2*(2^a*(19^2*181^2 : ℕ)))*(∏ p ∈ S,p) := by
+  obtain ⟨hint,rowsAt,hTreeCertificate⟩ := fixedCoreCacheExists
+  exact proof_test_impossible hint rowsAt hTreeCertificate.1 (fuel := 41) (a := a) (S := S) hTreeCertificate.2 ha hp
 
 theorem excluded_unitary_core {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n) :
     (∏ p ∈ n.primeFactors.filter (fun p => p ≠ 2 ∧ n.factorization p ≠ 1),
